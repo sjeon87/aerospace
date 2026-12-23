@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-markov-channel-condition-model.h"
+#include "aerospace-markov-channel-condition-model.h"
 
-#include "ntn-common.h"
-#include "ntn-satellite-attitude.h"
+#include "aerospace-common.h"
+#include "aerospace-satellite-attitude.h"
 
 #include "ns3/double.h"
 #include "ns3/enum.h"
@@ -19,21 +19,21 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnMarkovChannelConditionModel");
-NS_OBJECT_ENSURE_REGISTERED(NtnMarkovChannelConditionModel);
+NS_LOG_COMPONENT_DEFINE("AerospaceMarkovChannelConditionModel");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceMarkovChannelConditionModel);
 
 TypeId
-NtnMarkovChannelConditionModel::GetTypeId()
+AerospaceMarkovChannelConditionModel::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::NtnMarkovChannelConditionModel")
+        TypeId("ns3::AerospaceMarkovChannelConditionModel")
             .SetParent<ChannelConditionModel>()
-            .SetGroupName("Ntn")
-            .AddConstructor<NtnMarkovChannelConditionModel>()
+            .SetGroupName("Aerospace")
+            .AddConstructor<AerospaceMarkovChannelConditionModel>()
             .AddAttribute("Scenario",
                           "3GPP TR 38.811 environment (DenseUrban, Urban, Suburban, Rural).",
                           EnumValue(SUBURBAN),
-                          MakeEnumAccessor<Scenario>(&NtnMarkovChannelConditionModel::m_scenario),
+                          MakeEnumAccessor<Scenario>(&AerospaceMarkovChannelConditionModel::m_scenario),
                           MakeEnumChecker(DENSE_URBAN,
                                           "DenseUrban",
                                           URBAN,
@@ -45,23 +45,23 @@ NtnMarkovChannelConditionModel::GetTypeId()
             .AddAttribute("CorrelationDistanceM",
                           "Spatial decorrelation distance d_corr [m] for Markov transitions.",
                           DoubleValue(50.0),
-                          MakeDoubleAccessor(&NtnMarkovChannelConditionModel::m_corrDistanceM),
+                          MakeDoubleAccessor(&AerospaceMarkovChannelConditionModel::m_corrDistanceM),
                           MakeDoubleChecker<double>(1.0))
             .AddAttribute("CorrelationTime",
                           "Temporal decorrelation constant for stationary terminals under LEO.",
                           TimeValue(Seconds(2.0)),
-                          MakeTimeAccessor(&NtnMarkovChannelConditionModel::m_corrTime),
+                          MakeTimeAccessor(&AerospaceMarkovChannelConditionModel::m_corrTime),
                           MakeTimeChecker());
     return tid;
 }
 
-NtnMarkovChannelConditionModel::NtnMarkovChannelConditionModel()
+AerospaceMarkovChannelConditionModel::AerospaceMarkovChannelConditionModel()
 {
     m_rng = CreateObject<UniformRandomVariable>();
 }
 
 double
-NtnMarkovChannelConditionModel::ComputeTr38811LosProbability(Scenario scenario, double elevDeg)
+AerospaceMarkovChannelConditionModel::ComputeTr38811LosProbability(Scenario scenario, double elevDeg)
 {
     // 3GPP TR 38.811 Table 6.6.1-1 LOS probabilities [%] at 10, 20, 30, 40, 50, 60, 70, 80, 90 deg
     static constexpr std::array<double, 9> kDenseUrban = {
@@ -98,7 +98,7 @@ NtnMarkovChannelConditionModel::ComputeTr38811LosProbability(Scenario scenario, 
 }
 
 Ptr<ChannelCondition>
-NtnMarkovChannelConditionModel::GetChannelCondition(Ptr<const MobilityModel> a,
+AerospaceMarkovChannelConditionModel::GetChannelCondition(Ptr<const MobilityModel> a,
                                                     Ptr<const MobilityModel> b) const
 {
     Ptr<ChannelCondition> cond = CreateObject<ChannelCondition>();
@@ -108,12 +108,12 @@ NtnMarkovChannelConditionModel::GetChannelCondition(Ptr<const MobilityModel> a,
         return cond;
     }
 
-    const Vector posA = ntn::GetEcefPosition(a);
-    const Vector posB = ntn::GetEcefPosition(b);
+    const Vector posA = aerospace::GetEcefPosition(a);
+    const Vector posB = aerospace::GetEcefPosition(b);
     const bool aIsSat = (posA.GetLength() >= posB.GetLength());
     const Vector satPos = aIsSat ? posA : posB;
     const Vector termPos = aIsSat ? posB : posA;
-    const double elevDeg = NtnSatelliteAttitude::ComputeElevationAngleDeg(termPos, satPos);
+    const double elevDeg = AerospaceSatelliteAttitude::ComputeElevationAngleDeg(termPos, satPos);
     const double pLos = ComputeTr38811LosProbability(m_scenario, elevDeg);
 
     uint32_t idA = a->GetObject<Node>() ? a->GetObject<Node>()->GetId() : 0;
@@ -172,7 +172,7 @@ NtnMarkovChannelConditionModel::GetChannelCondition(Ptr<const MobilityModel> a,
 }
 
 int64_t
-NtnMarkovChannelConditionModel::AssignStreams(int64_t stream)
+AerospaceMarkovChannelConditionModel::AssignStreams(int64_t stream)
 {
     m_rng->SetStream(stream);
     return 1;

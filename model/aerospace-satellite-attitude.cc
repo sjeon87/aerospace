@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-satellite-attitude.h"
+#include "aerospace-satellite-attitude.h"
 
-#include "ntn-common.h"
+#include "aerospace-common.h"
 
 #include "ns3/circular-aperture-antenna-model.h"
 #include "ns3/double.h"
@@ -15,7 +15,7 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnSatelliteAttitude");
+NS_LOG_COMPONENT_DEFINE("AerospaceSatelliteAttitude");
 
 namespace
 {
@@ -43,8 +43,8 @@ Dot(const Vector& a, const Vector& b)
 }
 } // namespace
 
-NtnSatelliteAttitude::LvlhFrame
-NtnSatelliteAttitude::ComputeLvlhFrame(const Vector& satPosEcef, const Vector& satVelEcef)
+AerospaceSatelliteAttitude::LvlhFrame
+AerospaceSatelliteAttitude::ComputeLvlhFrame(const Vector& satPosEcef, const Vector& satVelEcef)
 {
     LvlhFrame f;
     f.nadir = Normalize(Vector(-satPosEcef.x, -satPosEcef.y, -satPosEcef.z));
@@ -67,7 +67,7 @@ NtnSatelliteAttitude::ComputeLvlhFrame(const Vector& satPosEcef, const Vector& s
 }
 
 std::pair<double, double>
-NtnSatelliteAttitude::ComputeGcsPointingAngles(const Vector& originEcef, const Vector& targetEcef)
+AerospaceSatelliteAttitude::ComputeGcsPointingAngles(const Vector& originEcef, const Vector& targetEcef)
 {
     // In UniformPlanarArray (3GPP TR 38.901 Eq. 7.1-4), LCS boresight x'=(1,0,0) maps to GCS:
     //   dir = (cos(alpha)*cos(beta), sin(alpha)*cos(beta), -sin(beta))
@@ -81,7 +81,7 @@ NtnSatelliteAttitude::ComputeGcsPointingAngles(const Vector& originEcef, const V
 }
 
 void
-NtnSatelliteAttitude::SteerArrayToward(Ptr<UniformPlanarArray> upa,
+AerospaceSatelliteAttitude::SteerArrayToward(Ptr<UniformPlanarArray> upa,
                                        const Vector& originEcef,
                                        const Vector& targetEcef)
 {
@@ -95,7 +95,7 @@ NtnSatelliteAttitude::SteerArrayToward(Ptr<UniformPlanarArray> upa,
 }
 
 double
-NtnSatelliteAttitude::ComputeOffBoresightAngleRad(const Vector& originEcef,
+AerospaceSatelliteAttitude::ComputeOffBoresightAngleRad(const Vector& originEcef,
                                                   const Vector& beamUnitDirEcef,
                                                   const Vector& targetEcef)
 {
@@ -107,7 +107,7 @@ NtnSatelliteAttitude::ComputeOffBoresightAngleRad(const Vector& originEcef,
 }
 
 double
-NtnSatelliteAttitude::ComputeElevationAngleDeg(const Vector& terminalEcef, const Vector& satEcef)
+AerospaceSatelliteAttitude::ComputeElevationAngleDeg(const Vector& terminalEcef, const Vector& satEcef)
 {
     const Vector up = Normalize(terminalEcef);
     const Vector los = Normalize(Vector(satEcef.x - terminalEcef.x,
@@ -117,8 +117,8 @@ NtnSatelliteAttitude::ComputeElevationAngleDeg(const Vector& terminalEcef, const
     return std::asin(sinEl) * (180.0 / M_PI);
 }
 
-std::vector<NtnSatelliteAttitude::UvBeamSpec>
-NtnSatelliteAttitude::GenerateUvHexGrid(uint32_t numTiers,
+std::vector<AerospaceSatelliteAttitude::UvBeamSpec>
+AerospaceSatelliteAttitude::GenerateUvHexGrid(uint32_t numTiers,
                                         double beamSpacingUv,
                                         uint8_t freqReuseFactor)
 {
@@ -176,7 +176,7 @@ NtnSatelliteAttitude::GenerateUvHexGrid(uint32_t numTiers,
 }
 
 Vector
-NtnSatelliteAttitude::UvToEcefDirection(const LvlhFrame& lvlh, double u, double v)
+AerospaceSatelliteAttitude::UvToEcefDirection(const LvlhFrame& lvlh, double u, double v)
 {
     const double w = std::sqrt(std::max(0.0, 1.0 - u * u - v * v));
     return Normalize(Vector(u * lvlh.alongTrack.x + v * lvlh.crossTrack.x + w * lvlh.nadir.x,
@@ -185,10 +185,10 @@ NtnSatelliteAttitude::UvToEcefDirection(const LvlhFrame& lvlh, double u, double 
 }
 
 Vector
-NtnSatelliteAttitude::IntersectBeamWithEarth(const Vector& satPosEcef, const Vector& beamDirEcef)
+AerospaceSatelliteAttitude::IntersectBeamWithEarth(const Vector& satPosEcef, const Vector& beamDirEcef)
 {
     const Vector d = Normalize(beamDirEcef);
-    const double R = ntn::WGS84_A_M;
+    const double R = aerospace::WGS84_A_M;
     const double b = Dot(satPosEcef, d);
     const double c = Dot(satPosEcef, satPosEcef) - R * R;
     const double disc = b * b - c;
@@ -208,7 +208,7 @@ NtnSatelliteAttitude::IntersectBeamWithEarth(const Vector& satPosEcef, const Vec
 }
 
 Ptr<UniformPlanarArray>
-NtnSatelliteAttitude::CreateCircularApertureUpa(double freqHz,
+AerospaceSatelliteAttitude::CreateCircularApertureUpa(double freqHz,
                                                 double apertureRadiusM,
                                                 double maxGainDb,
                                                 double minGainDb,

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-dynamic-ue-mobility-model.h"
+#include "aerospace-dynamic-ue-mobility-model.h"
 
-#include "ntn-common.h"
-#include "ntn-sgp4-mobility-model.h"
+#include "aerospace-common.h"
+#include "aerospace-sgp4-mobility-model.h"
 
 #include "ns3/double.h"
 #include "ns3/log.h"
@@ -14,8 +14,8 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnDynamicUeMobilityModel");
-NS_OBJECT_ENSURE_REGISTERED(NtnDynamicUeMobilityModel);
+NS_LOG_COMPONENT_DEFINE("AerospaceDynamicUeMobilityModel");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceDynamicUeMobilityModel);
 
 namespace
 {
@@ -26,19 +26,19 @@ constexpr double WGS84_E2 = WGS84_F * (2.0 - WGS84_F);
 } // namespace
 
 TypeId
-NtnDynamicUeMobilityModel::GetTypeId()
+AerospaceDynamicUeMobilityModel::GetTypeId()
 {
-    static TypeId tid = TypeId("ns3::NtnDynamicUeMobilityModel")
+    static TypeId tid = TypeId("ns3::AerospaceDynamicUeMobilityModel")
                             .SetParent<GeocentricConstantPositionMobilityModel>()
-                            .SetGroupName("Ntn")
-                            .AddConstructor<NtnDynamicUeMobilityModel>();
+                            .SetGroupName("Aerospace")
+                            .AddConstructor<AerospaceDynamicUeMobilityModel>();
     return tid;
 }
 
-NtnDynamicUeMobilityModel::NtnDynamicUeMobilityModel() = default;
+AerospaceDynamicUeMobilityModel::AerospaceDynamicUeMobilityModel() = default;
 
 Vector
-NtnDynamicUeMobilityModel::GeodeticToEcefWgs84(double latDeg, double lonDeg, double altM)
+AerospaceDynamicUeMobilityModel::GeodeticToEcefWgs84(double latDeg, double lonDeg, double altM)
 {
     const double lat = latDeg * DEG2RAD;
     const double lon = lonDeg * DEG2RAD;
@@ -46,7 +46,7 @@ NtnDynamicUeMobilityModel::GeodeticToEcefWgs84(double latDeg, double lonDeg, dou
     const double cLat = std::cos(lat);
     const double sLon = std::sin(lon);
     const double cLon = std::cos(lon);
-    const double N = ntn::WGS84_A_M / std::sqrt(1.0 - WGS84_E2 * sLat * sLat);
+    const double N = aerospace::WGS84_A_M / std::sqrt(1.0 - WGS84_E2 * sLat * sLat);
 
     return Vector((N + altM) * cLat * cLon,
                   (N + altM) * cLat * sLon,
@@ -54,7 +54,7 @@ NtnDynamicUeMobilityModel::GeodeticToEcefWgs84(double latDeg, double lonDeg, dou
 }
 
 void
-NtnDynamicUeMobilityModel::SetInitialGeographicPosition(double latDeg, double lonDeg, double altM)
+AerospaceDynamicUeMobilityModel::SetInitialGeographicPosition(double latDeg, double lonDeg, double altM)
 {
     m_lat0Deg = latDeg;
     m_lon0Deg = lonDeg;
@@ -64,7 +64,7 @@ NtnDynamicUeMobilityModel::SetInitialGeographicPosition(double latDeg, double lo
 }
 
 void
-NtnDynamicUeMobilityModel::SetLocalEnuVelocity(double vEastMps, double vNorthMps, double vUpMps)
+AerospaceDynamicUeMobilityModel::SetLocalEnuVelocity(double vEastMps, double vNorthMps, double vUpMps)
 {
     // Re-anchor starting coordinates at current time so trajectory remains continuous
     Vector posEcef;
@@ -83,7 +83,7 @@ NtnDynamicUeMobilityModel::SetLocalEnuVelocity(double vEastMps, double vNorthMps
 }
 
 void
-NtnDynamicUeMobilityModel::SetSpeedAndHeading(double speedMps,
+AerospaceDynamicUeMobilityModel::SetSpeedAndHeading(double speedMps,
                                               double headingDeg,
                                               double climbRateMps)
 {
@@ -92,7 +92,7 @@ NtnDynamicUeMobilityModel::SetSpeedAndHeading(double speedMps,
 }
 
 void
-NtnDynamicUeMobilityModel::ComputeCurrentState(Vector& posEcef,
+AerospaceDynamicUeMobilityModel::ComputeCurrentState(Vector& posEcef,
                                                Vector& velEcef,
                                                Vector& geoDegM) const
 {
@@ -100,8 +100,8 @@ NtnDynamicUeMobilityModel::ComputeCurrentState(Vector& posEcef,
     const double lat0 = m_lat0Deg * DEG2RAD;
     const double sLat0 = std::sin(lat0);
     const double denom = std::sqrt(1.0 - WGS84_E2 * sLat0 * sLat0);
-    const double Rn = ntn::WGS84_A_M / denom;                         // Prime vertical radius
-    const double Rm = ntn::WGS84_A_M * (1.0 - WGS84_E2) / (denom * denom * denom); // Meridional
+    const double Rn = aerospace::WGS84_A_M / denom;                         // Prime vertical radius
+    const double Rm = aerospace::WGS84_A_M * (1.0 - WGS84_E2) / (denom * denom * denom); // Meridional
 
     const double alt = std::max(0.0, m_alt0M + m_vUpMps * dt);
     const double dLatRad = (m_vNorthMps * dt) / (Rm + alt);
@@ -136,7 +136,7 @@ NtnDynamicUeMobilityModel::ComputeCurrentState(Vector& posEcef,
 }
 
 Vector
-NtnDynamicUeMobilityModel::DoGetGeocentricPosition() const
+AerospaceDynamicUeMobilityModel::DoGetGeocentricPosition() const
 {
     Vector pos, vel, geo;
     ComputeCurrentState(pos, vel, geo);
@@ -144,7 +144,7 @@ NtnDynamicUeMobilityModel::DoGetGeocentricPosition() const
 }
 
 Vector
-NtnDynamicUeMobilityModel::DoGetGeographicPosition() const
+AerospaceDynamicUeMobilityModel::DoGetGeographicPosition() const
 {
     Vector pos, vel, geo;
     ComputeCurrentState(pos, vel, geo);
@@ -152,20 +152,20 @@ NtnDynamicUeMobilityModel::DoGetGeographicPosition() const
 }
 
 Vector
-NtnDynamicUeMobilityModel::DoGetPosition() const
+AerospaceDynamicUeMobilityModel::DoGetPosition() const
 {
     return DoGetGeocentricPosition();
 }
 
 void
-NtnDynamicUeMobilityModel::DoSetPosition(const Vector& position)
+AerospaceDynamicUeMobilityModel::DoSetPosition(const Vector& position)
 {
-    Vector geo = NtnSgp4MobilityModel::EcefToGeodeticWgs84(position);
+    Vector geo = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(position);
     SetInitialGeographicPosition(geo.x, geo.y, geo.z);
 }
 
 Vector
-NtnDynamicUeMobilityModel::DoGetVelocity() const
+AerospaceDynamicUeMobilityModel::DoGetVelocity() const
 {
     Vector pos, vel, geo;
     ComputeCurrentState(pos, vel, geo);

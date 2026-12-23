@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_COMMON_H
-#define NTN_COMMON_H
+#ifndef AEROSPACE_COMMON_H
+#define AEROSPACE_COMMON_H
 
 #include "ns3/mobility-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/vector.h"
 
 #include <cstdint>
@@ -15,7 +15,7 @@
 namespace ns3
 {
 
-namespace ntn
+namespace aerospace
 {
 
 /// Speed of light in vacuum [m/s] (exact SI definition)
@@ -42,7 +42,7 @@ constexpr double GEO_ALTITUDE_M = 35786000.0;
 /**
  * @brief Orbit regime classification for NTN constellations.
  */
-enum class NtnOrbitType : uint8_t
+enum class AerospaceOrbitType : uint8_t
 {
     LEO = 0,  //!< Low Earth Orbit (300 - 2000 km)
     MEO = 1,  //!< Medium Earth Orbit (2000 - 35786 km)
@@ -54,7 +54,7 @@ enum class NtnOrbitType : uint8_t
 /**
  * @brief 3GPP NR NTN satellite payload architecture.
  */
-enum class NtnPayloadType : uint8_t
+enum class AerospacePayloadType : uint8_t
 {
     TRANSPARENT = 0,         //!< Rel-17/18 bent-pipe RF repeater (gNB on ground)
     REGENERATIVE_FULL_GNB = 1, //!< Rel-19 full gNB onboard satellite
@@ -64,7 +64,7 @@ enum class NtnPayloadType : uint8_t
 /**
  * @brief 3GPP TR 38.821 reference terminal types.
  */
-enum class NtnTerminalType : uint8_t
+enum class AerospaceTerminalType : uint8_t
 {
     HANDHELD = 0, //!< Direct-to-cell handheld (FR1 S/L-band, 0 dBi, 23 dBm)
     VSAT = 1,     //!< Broadband VSAT terminal (FR2 Ka-band, ~39.7 dBi, 33 dBm)
@@ -74,7 +74,7 @@ enum class NtnTerminalType : uint8_t
 /**
  * @brief NTN cell beam footprint movement type.
  */
-enum class NtnCellType : uint8_t
+enum class AerospaceCellType : uint8_t
 {
     EARTH_FIXED = 0,  //!< Quasi-Earth-fixed steerable beam footprint
     EARTH_MOVING = 1, //!< Earth-moving nadir-fixed sweeping beam footprint
@@ -83,7 +83,7 @@ enum class NtnCellType : uint8_t
 /**
  * @brief Satellite ephemeris state vector in ECEF coordinates (3GPP TS 38.331 SIB19).
  */
-struct NtnEphemerisState
+struct AerospaceEphemerisState
 {
     Vector positionEcef{0.0, 0.0, 0.0}; //!< Position in ECEF [m]
     Vector velocityEcef{0.0, 0.0, 0.0}; //!< Velocity in ECEF [m/s]
@@ -101,7 +101,7 @@ struct NtnEphemerisState
 /**
  * @brief Common Timing Advance parameters broadcast by network (3GPP TS 38.331 SIB19 ta-Info).
  */
-struct NtnTaCommonInfo
+struct AerospaceTaCommonInfo
 {
     double taCommonSec{0.0};             //!< Common TA at epoch [s]
     double taCommonDriftSecPerSec{0.0};  //!< 1st derivative of common TA [s/s]
@@ -116,24 +116,24 @@ struct NtnTaCommonInfo
     double Evaluate(Time now) const;
 };
 
-std::string ToString(NtnOrbitType type);
-std::string ToString(NtnPayloadType type);
-std::string ToString(NtnTerminalType type);
-std::string ToString(NtnCellType type);
+std::string ToString(AerospaceOrbitType type);
+std::string ToString(AerospacePayloadType type);
+std::string ToString(AerospaceTerminalType type);
+std::string ToString(AerospaceCellType type);
 
 /**
  * @brief Return ECEF coordinates [m] for any ns-3 MobilityModel (automatically calling
  *        GetGeocentricPosition() on GeocentricConstantPositionMobilityModel subclasses).
  */
-NTN_EXPORT Vector GetEcefPosition(Ptr<const MobilityModel> mob);
+AEROSPACE_EXPORT Vector GetEcefPosition(Ptr<const MobilityModel> mob);
 
-std::ostream& operator<<(std::ostream& os, NtnOrbitType type);
-std::ostream& operator<<(std::ostream& os, NtnPayloadType type);
-std::ostream& operator<<(std::ostream& os, NtnTerminalType type);
-std::ostream& operator<<(std::ostream& os, NtnCellType type);
+std::ostream& operator<<(std::ostream& os, AerospaceOrbitType type);
+std::ostream& operator<<(std::ostream& os, AerospacePayloadType type);
+std::ostream& operator<<(std::ostream& os, AerospaceTerminalType type);
+std::ostream& operator<<(std::ostream& os, AerospaceCellType type);
 
-} // namespace ntn
+} // namespace aerospace
 
 } // namespace ns3
 
-#endif // NTN_COMMON_H
+#endif // AEROSPACE_COMMON_H

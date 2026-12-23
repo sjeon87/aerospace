@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_PROPAGATION_LOSS_MODEL_H
-#define NTN_PROPAGATION_LOSS_MODEL_H
+#ifndef AEROSPACE_PROPAGATION_LOSS_MODEL_H
+#define AEROSPACE_PROPAGATION_LOSS_MODEL_H
 
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/propagation-loss-model.h"
 #include "ns3/random-variable-stream.h"
 
@@ -15,7 +15,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief 3GPP TR 38.811 & ITU-R atmospheric, rain, cloud, indoor BEL, Faraday, and scintillation
  *        propagation impairment model (chainable onto ThreeGppNTNPropagationLossModel via SetNext).
  *
@@ -26,7 +26,7 @@ namespace ns3
  *  - Ionospheric Faraday Rotation polarization loss for linear-polarized FR1 handhelds (0 dB for CP)
  *  - Time-correlated ionospheric/tropospheric scintillation fading (AR(1) log-normal)
  */
-class NTN_EXPORT NtnImpairmentPropagationLossModel : public PropagationLossModel
+class AEROSPACE_EXPORT AerospaceImpairmentPropagationLossModel : public PropagationLossModel
 {
   public:
     enum BuildingType : uint8_t
@@ -38,8 +38,8 @@ class NTN_EXPORT NtnImpairmentPropagationLossModel : public PropagationLossModel
 
     static TypeId GetTypeId();
 
-    NtnImpairmentPropagationLossModel();
-    ~NtnImpairmentPropagationLossModel() override = default;
+    AerospaceImpairmentPropagationLossModel();
+    ~AerospaceImpairmentPropagationLossModel() override = default;
 
     /**
      * @brief Compute ITU-R P.2109 median Building Entry Loss [dB] at frequency @p freqGHz and
@@ -110,4 +110,4 @@ class NTN_EXPORT NtnImpairmentPropagationLossModel : public PropagationLossModel
 
 } // namespace ns3
 
-#endif // NTN_PROPAGATION_LOSS_MODEL_H
+#endif // AEROSPACE_PROPAGATION_LOSS_MODEL_H

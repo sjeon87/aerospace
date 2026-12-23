@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_ISL_TOPOLOGY_H
-#define NTN_ISL_TOPOLOGY_H
+#ifndef AEROSPACE_ISL_TOPOLOGY_H
+#define AEROSPACE_ISL_TOPOLOGY_H
 
 #include "ns3/error-model.h"
 #include "ns3/event-id.h"
 #include "ns3/mobility-model.h"
 #include "ns3/node-container.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/object.h"
 #include "ns3/point-to-point-channel.h"
 
@@ -19,7 +19,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Dynamic Inter-Satellite Link (ISL) mesh manager and shortest-path router.
  *
  * Models both permanent intra-plane ISLs and dynamic inter-plane ISLs (which automatically
@@ -27,7 +27,7 @@ namespace ns3
  * Periodically updates underlying PointToPointChannel propagation delays to exact live
  * inter-satellite distance d(Sat_i, Sat_j)/c and provides Dijkstra shortest-path routing.
  */
-class NTN_EXPORT NtnIslTopology : public Object
+class AEROSPACE_EXPORT AerospaceIslTopology : public Object
 {
   public:
     struct IslLink
@@ -53,8 +53,8 @@ class NTN_EXPORT NtnIslTopology : public Object
 
     static TypeId GetTypeId();
 
-    NtnIslTopology();
-    ~NtnIslTopology() override;
+    AerospaceIslTopology();
+    ~AerospaceIslTopology() override;
     void DoDispose() override;
 
     /**
@@ -107,4 +107,4 @@ class NTN_EXPORT NtnIslTopology : public Object
 
 } // namespace ns3
 
-#endif // NTN_ISL_TOPOLOGY_H
+#endif // AEROSPACE_ISL_TOPOLOGY_H

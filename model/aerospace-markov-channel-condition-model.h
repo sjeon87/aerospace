@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_MARKOV_CHANNEL_CONDITION_MODEL_H
-#define NTN_MARKOV_CHANNEL_CONDITION_MODEL_H
+#ifndef AEROSPACE_MARKOV_CHANNEL_CONDITION_MODEL_H
+#define AEROSPACE_MARKOV_CHANNEL_CONDITION_MODEL_H
 
 #include "ns3/channel-condition-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/random-variable-stream.h"
 
 #include <cstdint>
@@ -15,7 +15,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Elevation-angle-dependent 2-state Markov (LOS <-> NLOS) channel condition model for NTN.
  *
  * Implements the 3GPP TR 38.811 Table 6.6.1-1 elevation-dependent LOS probability P_LOS(el) as
@@ -23,7 +23,7 @@ namespace ns3
  * (Lutz / Prieto-Cerdeira model), ensuring physically smooth LOS/NLOS transitions during
  * moving UE trajectories and rising/setting LEO satellite passes.
  */
-class NTN_EXPORT NtnMarkovChannelConditionModel : public ChannelConditionModel
+class AEROSPACE_EXPORT AerospaceMarkovChannelConditionModel : public ChannelConditionModel
 {
   public:
     enum Scenario : uint8_t
@@ -36,8 +36,8 @@ class NTN_EXPORT NtnMarkovChannelConditionModel : public ChannelConditionModel
 
     static TypeId GetTypeId();
 
-    NtnMarkovChannelConditionModel();
-    ~NtnMarkovChannelConditionModel() override = default;
+    AerospaceMarkovChannelConditionModel();
+    ~AerospaceMarkovChannelConditionModel() override = default;
 
     Ptr<ChannelCondition> GetChannelCondition(Ptr<const MobilityModel> a,
                                               Ptr<const MobilityModel> b) const override;
@@ -66,4 +66,4 @@ class NTN_EXPORT NtnMarkovChannelConditionModel : public ChannelConditionModel
 
 } // namespace ns3
 
-#endif // NTN_MARKOV_CHANNEL_CONDITION_MODEL_H
+#endif // AEROSPACE_MARKOV_CHANNEL_CONDITION_MODEL_H

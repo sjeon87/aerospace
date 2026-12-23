@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-common.h"
+#include "aerospace-common.h"
 
 #include "ns3/geocentric-constant-position-mobility-model.h"
 
@@ -9,11 +9,11 @@
 namespace ns3
 {
 
-namespace ntn
+namespace aerospace
 {
 
 Vector
-NtnEphemerisState::PredictPosition(Time now) const
+AerospaceEphemerisState::PredictPosition(Time now) const
 {
     const double dt = (now - epochTime).GetSeconds();
     return Vector(positionEcef.x + velocityEcef.x * dt,
@@ -22,7 +22,7 @@ NtnEphemerisState::PredictPosition(Time now) const
 }
 
 double
-NtnTaCommonInfo::Evaluate(Time now) const
+AerospaceTaCommonInfo::Evaluate(Time now) const
 {
     const double dt = (now - epochTime).GetSeconds();
     const double ta =
@@ -31,87 +31,87 @@ NtnTaCommonInfo::Evaluate(Time now) const
 }
 
 std::string
-ToString(NtnOrbitType type)
+ToString(AerospaceOrbitType type)
 {
     switch (type)
     {
-    case NtnOrbitType::LEO:
+    case AerospaceOrbitType::LEO:
         return "LEO";
-    case NtnOrbitType::MEO:
+    case AerospaceOrbitType::MEO:
         return "MEO";
-    case NtnOrbitType::GEO:
+    case AerospaceOrbitType::GEO:
         return "GEO";
-    case NtnOrbitType::HEO:
+    case AerospaceOrbitType::HEO:
         return "HEO";
-    case NtnOrbitType::HAPS:
+    case AerospaceOrbitType::HAPS:
         return "HAPS";
     }
     return "UNKNOWN";
 }
 
 std::string
-ToString(NtnPayloadType type)
+ToString(AerospacePayloadType type)
 {
     switch (type)
     {
-    case NtnPayloadType::TRANSPARENT:
+    case AerospacePayloadType::TRANSPARENT:
         return "TRANSPARENT";
-    case NtnPayloadType::REGENERATIVE_FULL_GNB:
+    case AerospacePayloadType::REGENERATIVE_FULL_GNB:
         return "REGENERATIVE_FULL_GNB";
-    case NtnPayloadType::REGENERATIVE_DU:
+    case AerospacePayloadType::REGENERATIVE_DU:
         return "REGENERATIVE_DU";
     }
     return "UNKNOWN";
 }
 
 std::string
-ToString(NtnTerminalType type)
+ToString(AerospaceTerminalType type)
 {
     switch (type)
     {
-    case NtnTerminalType::HANDHELD:
+    case AerospaceTerminalType::HANDHELD:
         return "HANDHELD";
-    case NtnTerminalType::VSAT:
+    case AerospaceTerminalType::VSAT:
         return "VSAT";
-    case NtnTerminalType::BACKHAUL:
+    case AerospaceTerminalType::BACKHAUL:
         return "BACKHAUL";
     }
     return "UNKNOWN";
 }
 
 std::string
-ToString(NtnCellType type)
+ToString(AerospaceCellType type)
 {
     switch (type)
     {
-    case NtnCellType::EARTH_FIXED:
+    case AerospaceCellType::EARTH_FIXED:
         return "EARTH_FIXED";
-    case NtnCellType::EARTH_MOVING:
+    case AerospaceCellType::EARTH_MOVING:
         return "EARTH_MOVING";
     }
     return "UNKNOWN";
 }
 
 std::ostream&
-operator<<(std::ostream& os, NtnOrbitType type)
+operator<<(std::ostream& os, AerospaceOrbitType type)
 {
     return os << ToString(type);
 }
 
 std::ostream&
-operator<<(std::ostream& os, NtnPayloadType type)
+operator<<(std::ostream& os, AerospacePayloadType type)
 {
     return os << ToString(type);
 }
 
 std::ostream&
-operator<<(std::ostream& os, NtnTerminalType type)
+operator<<(std::ostream& os, AerospaceTerminalType type)
 {
     return os << ToString(type);
 }
 
 std::ostream&
-operator<<(std::ostream& os, NtnCellType type)
+operator<<(std::ostream& os, AerospaceCellType type)
 {
     return os << ToString(type);
 }
@@ -130,6 +130,6 @@ GetEcefPosition(Ptr<const MobilityModel> mob)
     return mob->GetPosition();
 }
 
-} // namespace ntn
+} // namespace aerospace
 
 } // namespace ns3

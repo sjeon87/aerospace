@@ -7,14 +7,14 @@
 #include "ns3/isotropic-antenna-model.h"
 #include "ns3/multi-model-spectrum-channel.h"
 #include "ns3/node.h"
-#include "ns3/ntn-common.h"
-#include "ns3/ntn-dynamic-ue-mobility-model.h"
-#include "ns3/ntn-markov-channel-condition-model.h"
-#include "ns3/ntn-propagation-loss-model.h"
-#include "ns3/ntn-satellite-attitude.h"
-#include "ns3/ntn-sgp4-mobility-model.h"
-#include "ns3/ntn-two-hop-propagation-delay-model.h"
-#include "ns3/ntn-visibility-filter.h"
+#include "ns3/aerospace-common.h"
+#include "ns3/aerospace-dynamic-ue-mobility-model.h"
+#include "ns3/aerospace-markov-channel-condition-model.h"
+#include "ns3/aerospace-propagation-loss-model.h"
+#include "ns3/aerospace-satellite-attitude.h"
+#include "ns3/aerospace-sgp4-mobility-model.h"
+#include "ns3/aerospace-two-hop-propagation-delay-model.h"
+#include "ns3/aerospace-visibility-filter.h"
 #include "ns3/simple-net-device.h"
 #include "ns3/spectrum-phy.h"
 #include "ns3/spectrum-signal-parameters.h"
@@ -35,10 +35,10 @@ namespace
 // -----------------------------------------------------------------------------
 // 1. Self-contained SGP4/SDP4 orbital propagator (LEO / MEO / GEO TLEs)
 // -----------------------------------------------------------------------------
-class NtnSgp4PropagatorTestCase : public TestCase
+class AerospaceSgp4PropagatorTestCase : public TestCase
 {
   public:
-    NtnSgp4PropagatorTestCase()
+    AerospaceSgp4PropagatorTestCase()
         : TestCase("SGP4 and SDP4 orbital propagator for LEO, MEO, and GEO TLEs")
     {
     }
@@ -52,7 +52,7 @@ class NtnSgp4PropagatorTestCase : public TestCase
         const std::string iss2 =
             "2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.49815350425357";
 
-        Ptr<NtnSgp4MobilityModel> leo = CreateObject<NtnSgp4MobilityModel>();
+        Ptr<AerospaceSgp4MobilityModel> leo = CreateObject<AerospaceSgp4MobilityModel>();
         NS_TEST_ASSERT_MSG_EQ(leo->SetTle(iss1, iss2), true, "ISS LEO TLE must parse cleanly");
         NS_TEST_ASSERT_MSG_EQ(leo->IsDeepSpace(), false, "LEO period ~93 min must use near-Earth SGP4");
         NS_TEST_ASSERT_MSG_EQ_TOL(leo->GetOrbitalPeriodSeconds(),
@@ -95,7 +95,7 @@ class NtnSgp4PropagatorTestCase : public TestCase
         const std::string gps2 =
             "2 40294  55.1234 120.5000 0050000  45.0000 315.0000  2.00563000100001";
 
-        Ptr<NtnSgp4MobilityModel> meo = CreateObject<NtnSgp4MobilityModel>();
+        Ptr<AerospaceSgp4MobilityModel> meo = CreateObject<AerospaceSgp4MobilityModel>();
         NS_TEST_ASSERT_MSG_EQ(meo->SetTle(gps1, gps2), true, "GPS MEO TLE must parse cleanly");
         NS_TEST_ASSERT_MSG_EQ(meo->IsDeepSpace(), true, "MEO 12h orbit must activate SDP4 branch");
         auto [rMeo, vMeo] = meo->PropagateTemeKm(Seconds(3600));
@@ -114,13 +114,13 @@ class NtnSgp4PropagatorTestCase : public TestCase
         const std::string geo2 =
             "2 41866   0.0500  85.0000 0001500 120.0000 240.0000  1.00270000 25001";
 
-        Ptr<NtnSgp4MobilityModel> geoSat = CreateObject<NtnSgp4MobilityModel>();
+        Ptr<AerospaceSgp4MobilityModel> geoSat = CreateObject<AerospaceSgp4MobilityModel>();
         NS_TEST_ASSERT_MSG_EQ(geoSat->SetTle(geo1, geo2), true, "GEO TLE must parse cleanly");
         NS_TEST_ASSERT_MSG_EQ(geoSat->IsDeepSpace(), true, "GEO 24h orbit must activate SDP4 branch");
         auto [pGeo0, vGeo0] = geoSat->PropagateEcef(Seconds(0));
         auto [pGeo6h, vGeo6h] = geoSat->PropagateEcef(Hours(6));
-        Vector g0 = NtnSgp4MobilityModel::EcefToGeodeticWgs84(pGeo0);
-        Vector g6 = NtnSgp4MobilityModel::EcefToGeodeticWgs84(pGeo6h);
+        Vector g0 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(pGeo0);
+        Vector g6 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(pGeo6h);
         NS_TEST_ASSERT_MSG_EQ_TOL(g0.z, 35786000.0, 200000.0, "GEO altitude must be ~35,786 km");
         NS_TEST_ASSERT_MSG_LT(std::abs(g6.y - g0.y),
                               0.5,
@@ -135,10 +135,10 @@ class NtnSgp4PropagatorTestCase : public TestCase
 // -----------------------------------------------------------------------------
 // 2. Dynamic Ground / Aeronautical ECEF UE Mobility
 // -----------------------------------------------------------------------------
-class NtnDynamicUeMobilityTestCase : public TestCase
+class AerospaceDynamicUeMobilityTestCase : public TestCase
 {
   public:
-    NtnDynamicUeMobilityTestCase()
+    AerospaceDynamicUeMobilityTestCase()
         : TestCase("Dynamic ECEF UE mobility geodetic track and velocity consistency")
     {
     }
@@ -146,7 +146,7 @@ class NtnDynamicUeMobilityTestCase : public TestCase
   private:
     void DoRun() override
     {
-        Ptr<NtnDynamicUeMobilityModel> aircraft = CreateObject<NtnDynamicUeMobilityModel>();
+        Ptr<AerospaceDynamicUeMobilityModel> aircraft = CreateObject<AerospaceDynamicUeMobilityModel>();
         aircraft->SetInitialGeographicPosition(37.5665, 126.9780, 10000.0); // Seoul, 10 km cruise
         aircraft->SetSpeedAndHeading(250.0, 90.0, 0.0);                     // 250 m/s due East
 
@@ -178,10 +178,10 @@ class NtnDynamicUeMobilityTestCase : public TestCase
 // -----------------------------------------------------------------------------
 // 3. LVLH Attitude, UV Multi-Beam, ECEF Pointing & Circular Polarization in 3GPP Channel
 // -----------------------------------------------------------------------------
-class NtnAttitudeAndCircularPolTestCase : public TestCase
+class AerospaceAttitudeAndCircularPolTestCase : public TestCase
 {
   public:
-    NtnAttitudeAndCircularPolTestCase()
+    AerospaceAttitudeAndCircularPolTestCase()
         : TestCase("LVLH attitude, UV hex multi-beam, and RHCP LHCP Linear polarization in 3GPP")
     {
     }
@@ -210,7 +210,7 @@ class NtnAttitudeAndCircularPolTestCase : public TestCase
         antTx->SetNumColumns(1);
         antTx->SetAntennaElement(CreateObject<IsotropicAntennaModel>());
         antTx->SetPolarizationMode(txMode);
-        NtnSatelliteAttitude::SteerArrayToward(antTx, mTx->GetPosition(), mRx->GetPosition());
+        AerospaceSatelliteAttitude::SteerArrayToward(antTx, mTx->GetPosition(), mRx->GetPosition());
 
         Ptr<UniformPlanarArray> antRx = CreateObject<UniformPlanarArray>();
         antRx->SetNumRows(1);
@@ -221,7 +221,7 @@ class NtnAttitudeAndCircularPolTestCase : public TestCase
         {
             antRx->SetPolSlant(rxLinearSlantRad);
         }
-        NtnSatelliteAttitude::SteerArrayToward(antRx, mRx->GetPosition(), mTx->GetPosition());
+        AerospaceSatelliteAttitude::SteerArrayToward(antRx, mRx->GetPosition(), mTx->GetPosition());
 
         Ptr<ThreeGppChannelModel> ch = CreateObject<ThreeGppChannelModel>();
         ch->SetAttribute("Scenario", StringValue("NTN-Rural"));
@@ -242,7 +242,7 @@ class NtnAttitudeAndCircularPolTestCase : public TestCase
         // A. LVLH frame orthonormality
         Vector satPos(6978137.0, 0.0, 0.0);
         Vector satVel(0.0, 5000.0, 5600.0);
-        auto lvlh = NtnSatelliteAttitude::ComputeLvlhFrame(satPos, satVel);
+        auto lvlh = AerospaceSatelliteAttitude::ComputeLvlhFrame(satPos, satVel);
         NS_TEST_ASSERT_MSG_EQ_TOL(lvlh.nadir.GetLength(), 1.0, 1e-9, "nadir must be unit length");
         NS_TEST_ASSERT_MSG_EQ_TOL(lvlh.alongTrack.GetLength(), 1.0, 1e-9, "alongTrack unit length");
         NS_TEST_ASSERT_MSG_EQ_TOL(lvlh.crossTrack.GetLength(), 1.0, 1e-9, "crossTrack unit length");
@@ -251,18 +251,18 @@ class NtnAttitudeAndCircularPolTestCase : public TestCase
         NS_TEST_ASSERT_MSG_EQ_TOL(dotNA, 0.0, 1e-9, "nadir and alongTrack must be orthogonal");
 
         // B. UV hexagonal multi-beam grid counts: 1 / 7 / 19 / 37 / 61
-        NS_TEST_ASSERT_MSG_EQ(NtnSatelliteAttitude::GenerateUvHexGrid(0, 0.05).size(), 1, "0 tiers=1");
-        NS_TEST_ASSERT_MSG_EQ(NtnSatelliteAttitude::GenerateUvHexGrid(1, 0.05).size(), 7, "1 tier=7");
-        NS_TEST_ASSERT_MSG_EQ(NtnSatelliteAttitude::GenerateUvHexGrid(2, 0.05).size(), 19, "2 tiers=19");
-        NS_TEST_ASSERT_MSG_EQ(NtnSatelliteAttitude::GenerateUvHexGrid(4, 0.05, 3).size(),
+        NS_TEST_ASSERT_MSG_EQ(AerospaceSatelliteAttitude::GenerateUvHexGrid(0, 0.05).size(), 1, "0 tiers=1");
+        NS_TEST_ASSERT_MSG_EQ(AerospaceSatelliteAttitude::GenerateUvHexGrid(1, 0.05).size(), 7, "1 tier=7");
+        NS_TEST_ASSERT_MSG_EQ(AerospaceSatelliteAttitude::GenerateUvHexGrid(2, 0.05).size(), 19, "2 tiers=19");
+        NS_TEST_ASSERT_MSG_EQ(AerospaceSatelliteAttitude::GenerateUvHexGrid(4, 0.05, 3).size(),
                               61,
                               "4 tiers=61 beams");
 
         // C. CircularApertureAntennaModel 1x1 UPA steering accuracy in ECEF
-        Ptr<UniformPlanarArray> satDish = NtnSatelliteAttitude::CreateCircularApertureUpa(
+        Ptr<UniformPlanarArray> satDish = AerospaceSatelliteAttitude::CreateCircularApertureUpa(
             20.0e9, 0.5, 38.5, -30.0, UniformPlanarArray::RHCP);
         Vector uePos(6378137.0, 0.0, 0.0);
-        NtnSatelliteAttitude::SteerArrayToward(satDish, satPos, uePos);
+        AerospaceSatelliteAttitude::SteerArrayToward(satDish, satPos, uePos);
         Angles boresightToUe(uePos, satPos);
         auto [fPhi, fTheta] = satDish->GetComplexElementFieldPattern(boresightToUe, 0);
         const double gainDb = 10.0 * std::log10(std::norm(fPhi) + std::norm(fTheta));
@@ -298,10 +298,10 @@ class NtnAttitudeAndCircularPolTestCase : public TestCase
 // -----------------------------------------------------------------------------
 // 4. ITU-R P.2109 BEL, P.618 Rain, P.840 Cloud, Faraday & Markov Channel Condition
 // -----------------------------------------------------------------------------
-class NtnPropagationAndMarkovTestCase : public TestCase
+class AerospacePropagationAndMarkovTestCase : public TestCase
 {
   public:
-    NtnPropagationAndMarkovTestCase()
+    AerospacePropagationAndMarkovTestCase()
         : TestCase("ITU-R P.2109 BEL, P.618 rain, P.840 cloud, Faraday, and Markov LOS")
     {
     }
@@ -310,12 +310,12 @@ class NtnPropagationAndMarkovTestCase : public TestCase
     void DoRun() override
     {
         // ITU-R P.2109 Building Entry Loss
-        const double belOut = NtnImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
-            2.0, 30.0, NtnImpairmentPropagationLossModel::OUTDOOR);
-        const double belTrad = NtnImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
-            2.0, 30.0, NtnImpairmentPropagationLossModel::TRADITIONAL);
-        const double belTherm = NtnImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
-            2.0, 30.0, NtnImpairmentPropagationLossModel::THERMALLY_EFFICIENT);
+        const double belOut = AerospaceImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
+            2.0, 30.0, AerospaceImpairmentPropagationLossModel::OUTDOOR);
+        const double belTrad = AerospaceImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
+            2.0, 30.0, AerospaceImpairmentPropagationLossModel::TRADITIONAL);
+        const double belTherm = AerospaceImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(
+            2.0, 30.0, AerospaceImpairmentPropagationLossModel::THERMALLY_EFFICIENT);
         NS_TEST_ASSERT_MSG_EQ(belOut, 0.0, "Outdoor BEL must be 0 dB");
         NS_TEST_ASSERT_MSG_GT(belTrad, 15.0, "Traditional 2 GHz 30 deg BEL must exceed 15 dB");
         NS_TEST_ASSERT_MSG_GT(belTherm,
@@ -324,35 +324,35 @@ class NtnPropagationAndMarkovTestCase : public TestCase
 
         // ITU-R P.618 Rain Attenuation: Ka-band (20/30 GHz) >> S-band (2 GHz)
         const double rainS =
-            NtnImpairmentPropagationLossModel::ComputeItuP618RainLossDb(2.0, 30.0, 25.0);
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(2.0, 30.0, 25.0);
         const double rainKa =
-            NtnImpairmentPropagationLossModel::ComputeItuP618RainLossDb(20.0, 30.0, 25.0);
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(20.0, 30.0, 25.0);
         const double rainKa30 =
-            NtnImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0, 30.0, 25.0);
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0, 30.0, 25.0);
         NS_TEST_ASSERT_MSG_LT(rainS, 0.1, "S-band rain attenuation must be negligible (< 0.1 dB)");
         NS_TEST_ASSERT_MSG_GT(rainKa, 5.0, "20 GHz 25 mm/h rain attenuation must exceed 5 dB");
         NS_TEST_ASSERT_MSG_GT(rainKa30, rainKa, "30 GHz rain attenuation must exceed 20 GHz");
 
         // ITU-R P.840 Cloud Attenuation
         const double cloudKa =
-            NtnImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(20.0, 20.0, 1.0);
+            AerospaceImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(20.0, 20.0, 1.0);
         const double cloudS =
-            NtnImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(2.0, 20.0, 1.0);
+            AerospaceImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(2.0, 20.0, 1.0);
         NS_TEST_ASSERT_MSG_GT(cloudKa, cloudS * 20.0, "Ka-band cloud loss must far exceed S-band");
 
         // Faraday rotation: circular pol == 0 dB, linear pol at 1 GHz > 0 dB
-        const double farCirc = NtnImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(
+        const double farCirc = AerospaceImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(
             1.5, 20.0, 80.0, 4e-5, true);
-        const double farLin = NtnImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(
+        const double farLin = AerospaceImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(
             1.5, 20.0, 80.0, 4e-5, false);
         NS_TEST_ASSERT_MSG_EQ(farCirc, 0.0, "Circular polarization must be immune to Faraday");
         NS_TEST_ASSERT_MSG_GT(farLin, 0.05, "Linear polarization at 1.5 GHz must incur Faraday loss");
 
         // Markov LOS/NLOS stationary probability check
-        const double pUrban20 = NtnMarkovChannelConditionModel::ComputeTr38811LosProbability(
-            NtnMarkovChannelConditionModel::URBAN, 20.0);
-        const double pRural80 = NtnMarkovChannelConditionModel::ComputeTr38811LosProbability(
-            NtnMarkovChannelConditionModel::RURAL, 80.0);
+        const double pUrban20 = AerospaceMarkovChannelConditionModel::ComputeTr38811LosProbability(
+            AerospaceMarkovChannelConditionModel::URBAN, 20.0);
+        const double pRural80 = AerospaceMarkovChannelConditionModel::ComputeTr38811LosProbability(
+            AerospaceMarkovChannelConditionModel::RURAL, 80.0);
         NS_TEST_ASSERT_MSG_EQ_TOL(pUrban20, 0.386, 1e-4, "TR 38.811 Urban 20 deg P_LOS = 38.6%");
         NS_TEST_ASSERT_MSG_EQ_TOL(pRural80, 0.952, 1e-4, "TR 38.811 Rural 80 deg P_LOS = 95.2%");
 
@@ -361,15 +361,15 @@ class NtnPropagationAndMarkovTestCase : public TestCase
         Ptr<Node> ueNode = CreateObject<Node>();
         Ptr<GeocentricConstantPositionMobilityModel> satMob =
             CreateObject<GeocentricConstantPositionMobilityModel>();
-        Ptr<NtnDynamicUeMobilityModel> ueMob = CreateObject<NtnDynamicUeMobilityModel>();
+        Ptr<AerospaceDynamicUeMobilityModel> ueMob = CreateObject<AerospaceDynamicUeMobilityModel>();
         satMob->SetGeographicPosition(Vector(0.0, 0.0, 600000.0));
         ueMob->SetInitialGeographicPosition(0.0, 0.0, 0.0);
         ueMob->SetLocalEnuVelocity(20.0, 0.0, 0.0);
         satNode->AggregateObject(satMob);
         ueNode->AggregateObject(ueMob);
 
-        Ptr<NtnMarkovChannelConditionModel> markov = CreateObject<NtnMarkovChannelConditionModel>();
-        markov->SetAttribute("Scenario", EnumValue(NtnMarkovChannelConditionModel::RURAL));
+        Ptr<AerospaceMarkovChannelConditionModel> markov = CreateObject<AerospaceMarkovChannelConditionModel>();
+        markov->SetAttribute("Scenario", EnumValue(AerospaceMarkovChannelConditionModel::RURAL));
         markov->AssignStreams(42);
         auto cond = markov->GetChannelCondition(satMob, ueMob);
         NS_TEST_ASSERT_MSG_NE(cond, nullptr, "Markov model must return valid ChannelCondition");
@@ -379,10 +379,10 @@ class NtnPropagationAndMarkovTestCase : public TestCase
 // -----------------------------------------------------------------------------
 // 5. Transparent 2-Hop Propagation Delay & Visibility Filter
 // -----------------------------------------------------------------------------
-class NtnTwoHopAndVisibilityTestCase : public TestCase
+class AerospaceTwoHopAndVisibilityTestCase : public TestCase
 {
   public:
-    NtnTwoHopAndVisibilityTestCase()
+    AerospaceTwoHopAndVisibilityTestCase()
         : TestCase("Transparent 2-hop delay switchover and NTN visibility transmit filter")
     {
     }
@@ -421,14 +421,14 @@ class NtnTwoHopAndVisibilityTestCase : public TestCase
         gwNear->SetGeographicPosition(Vector(0.0, 0.0, 0.0));
         gwFar->SetGeographicPosition(Vector(0.0, 10.0, 0.0)); // ~1,100 km away -> longer feeder hop
 
-        Ptr<NtnTwoHopPropagationDelayModel> delay2Hop =
-            CreateObject<NtnTwoHopPropagationDelayModel>();
+        Ptr<AerospaceTwoHopPropagationDelayModel> delay2Hop =
+            CreateObject<AerospaceTwoHopPropagationDelayModel>();
         delay2Hop->SetTransponderProcessingDelay(MicroSeconds(20));
 
         // Before gateway binding: 1-hop (~2.001 ms)
         const Time d1Hop = delay2Hop->GetDelay(sat, ue);
         NS_TEST_ASSERT_MSG_EQ_TOL(d1Hop.GetSeconds(),
-                                  600000.0 / ntn::SPEED_OF_LIGHT_MPS,
+                                  600000.0 / aerospace::SPEED_OF_LIGHT_MPS,
                                   1e-6,
                                   "Unbound satellite must use 1-hop service delay");
 
@@ -436,7 +436,7 @@ class NtnTwoHopAndVisibilityTestCase : public TestCase
         delay2Hop->SetGatewayForSatellite(sat, gwNear);
         const Time d2Near = delay2Hop->GetDelay(sat, ue);
         NS_TEST_ASSERT_MSG_EQ_TOL(d2Near.GetSeconds(),
-                                  2.0 * 600000.0 / ntn::SPEED_OF_LIGHT_MPS + 20e-6,
+                                  2.0 * 600000.0 / aerospace::SPEED_OF_LIGHT_MPS + 20e-6,
                                   1e-6,
                                   "Bound satellite must incur 2-hop + transponder delay");
 
@@ -448,7 +448,7 @@ class NtnTwoHopAndVisibilityTestCase : public TestCase
                               "Gateway switchover to farther GW must increase 2-hop delay");
 
         // B. Visibility filter pruning below-horizon satellite
-        Ptr<NtnVisibilityFilter> filter = CreateObject<NtnVisibilityFilter>();
+        Ptr<AerospaceVisibilityFilter> filter = CreateObject<AerospaceVisibilityFilter>();
         filter->SetMinElevationDeg(10.0);
 
         Ptr<GeocentricConstantPositionMobilityModel> satOpposite =
@@ -480,20 +480,20 @@ class NtnTwoHopAndVisibilityTestCase : public TestCase
     }
 };
 
-class NtnPhase3TestSuite : public TestSuite
+class AerospacePhase3TestSuite : public TestSuite
 {
   public:
-    NtnPhase3TestSuite()
-        : TestSuite("ntn-phase3", Type::UNIT)
+    AerospacePhase3TestSuite()
+        : TestSuite("aerospace-phase3", Type::UNIT)
     {
-        AddTestCase(new NtnSgp4PropagatorTestCase(), Duration::QUICK);
-        AddTestCase(new NtnDynamicUeMobilityTestCase(), Duration::QUICK);
-        AddTestCase(new NtnAttitudeAndCircularPolTestCase(), Duration::QUICK);
-        AddTestCase(new NtnPropagationAndMarkovTestCase(), Duration::QUICK);
-        AddTestCase(new NtnTwoHopAndVisibilityTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceSgp4PropagatorTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceDynamicUeMobilityTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceAttitudeAndCircularPolTestCase(), Duration::QUICK);
+        AddTestCase(new AerospacePropagationAndMarkovTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceTwoHopAndVisibilityTestCase(), Duration::QUICK);
     }
 };
 
-static NtnPhase3TestSuite g_ntnPhase3TestSuite;
+static AerospacePhase3TestSuite g_aerospacePhase3TestSuite;
 
 } // namespace

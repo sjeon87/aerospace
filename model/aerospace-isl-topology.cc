@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-isl-topology.h"
+#include "aerospace-isl-topology.h"
 
-#include "ntn-common.h"
-#include "ntn-sgp4-mobility-model.h"
+#include "aerospace-common.h"
+#include "aerospace-sgp4-mobility-model.h"
 
 #include "ns3/double.h"
 #include "ns3/log.h"
@@ -17,39 +17,39 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnIslTopology");
-NS_OBJECT_ENSURE_REGISTERED(NtnIslTopology);
+NS_LOG_COMPONENT_DEFINE("AerospaceIslTopology");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceIslTopology);
 
 TypeId
-NtnIslTopology::GetTypeId()
+AerospaceIslTopology::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::NtnIslTopology")
+        TypeId("ns3::AerospaceIslTopology")
             .SetParent<Object>()
-            .SetGroupName("Ntn")
-            .AddConstructor<NtnIslTopology>()
+            .SetGroupName("Aerospace")
+            .AddConstructor<AerospaceIslTopology>()
             .AddAttribute("MaxInterPlaneLatitudeDeg",
                           "Polar shutdown latitude [deg] above which inter-plane ISLs turn off.",
                           DoubleValue(65.0),
-                          MakeDoubleAccessor(&NtnIslTopology::m_maxInterPlaneLatDeg),
+                          MakeDoubleAccessor(&AerospaceIslTopology::m_maxInterPlaneLatDeg),
                           MakeDoubleChecker<double>(0.0, 90.0))
             .AddAttribute("MaxIslRangeM",
                           "Maximum inter-satellite link slant range [m] (default 5500 km).",
                           DoubleValue(5500000.0),
-                          MakeDoubleAccessor(&NtnIslTopology::m_maxIslRangeM),
+                          MakeDoubleAccessor(&AerospaceIslTopology::m_maxIslRangeM),
                           MakeDoubleChecker<double>(1000.0));
     return tid;
 }
 
-NtnIslTopology::NtnIslTopology() = default;
+AerospaceIslTopology::AerospaceIslTopology() = default;
 
-NtnIslTopology::~NtnIslTopology()
+AerospaceIslTopology::~AerospaceIslTopology()
 {
     Stop();
 }
 
 void
-NtnIslTopology::DoDispose()
+AerospaceIslTopology::DoDispose()
 {
     Stop();
     m_sats.clear();
@@ -58,7 +58,7 @@ NtnIslTopology::DoDispose()
 }
 
 void
-NtnIslTopology::SetSatellites(const NodeContainer& satNodes)
+AerospaceIslTopology::SetSatellites(const NodeContainer& satNodes)
 {
     m_sats.clear();
     m_sats.reserve(satNodes.GetN());
@@ -69,7 +69,7 @@ NtnIslTopology::SetSatellites(const NodeContainer& satNodes)
 }
 
 void
-NtnIslTopology::AddIslLink(uint32_t satA,
+AerospaceIslTopology::AddIslLink(uint32_t satA,
                            uint32_t satB,
                            bool isInterPlane,
                            Ptr<PointToPointChannel> channel,
@@ -88,7 +88,7 @@ NtnIslTopology::AddIslLink(uint32_t satA,
 }
 
 void
-NtnIslTopology::BuildWalkerMesh(uint32_t numPlanes, uint32_t satsPerPlane, bool wrapSeam)
+AerospaceIslTopology::BuildWalkerMesh(uint32_t numPlanes, uint32_t satsPerPlane, bool wrapSeam)
 {
     NS_ABORT_MSG_IF(numPlanes * satsPerPlane > m_sats.size(),
                     "Not enough satellites registered for Walker mesh");
@@ -123,7 +123,7 @@ NtnIslTopology::BuildWalkerMesh(uint32_t numPlanes, uint32_t satsPerPlane, bool 
 }
 
 void
-NtnIslTopology::Start(Time updateInterval)
+AerospaceIslTopology::Start(Time updateInterval)
 {
     m_updateInterval = updateInterval;
     Stop();
@@ -131,12 +131,12 @@ NtnIslTopology::Start(Time updateInterval)
     if (m_updateInterval > Time(0))
     {
         m_updateEvent =
-            Simulator::Schedule(m_updateInterval, &NtnIslTopology::PeriodicUpdate, this);
+            Simulator::Schedule(m_updateInterval, &AerospaceIslTopology::PeriodicUpdate, this);
     }
 }
 
 void
-NtnIslTopology::Stop()
+AerospaceIslTopology::Stop()
 {
     if (m_updateEvent.IsPending())
     {
@@ -145,18 +145,18 @@ NtnIslTopology::Stop()
 }
 
 void
-NtnIslTopology::PeriodicUpdate()
+AerospaceIslTopology::PeriodicUpdate()
 {
     UpdateTopology();
     if (m_updateInterval > Time(0))
     {
         m_updateEvent =
-            Simulator::Schedule(m_updateInterval, &NtnIslTopology::PeriodicUpdate, this);
+            Simulator::Schedule(m_updateInterval, &AerospaceIslTopology::PeriodicUpdate, this);
     }
 }
 
 void
-NtnIslTopology::UpdateTopology()
+AerospaceIslTopology::UpdateTopology()
 {
     for (auto& link : m_links)
     {
@@ -167,16 +167,16 @@ NtnIslTopology::UpdateTopology()
             link.isActive = false;
             continue;
         }
-        const Vector posA = ntn::GetEcefPosition(mobA);
-        const Vector posB = ntn::GetEcefPosition(mobB);
+        const Vector posA = aerospace::GetEcefPosition(mobA);
+        const Vector posB = aerospace::GetEcefPosition(mobB);
         link.lastRangeM = CalculateDistance(posA, posB);
-        link.lastDelay = Seconds(link.lastRangeM / ntn::SPEED_OF_LIGHT_MPS);
+        link.lastDelay = Seconds(link.lastRangeM / aerospace::SPEED_OF_LIGHT_MPS);
 
         bool active = (link.lastRangeM <= m_maxIslRangeM);
         if (active && link.isInterPlane)
         {
-            const double latA = std::abs(NtnSgp4MobilityModel::EcefToGeodeticWgs84(posA).x);
-            const double latB = std::abs(NtnSgp4MobilityModel::EcefToGeodeticWgs84(posB).x);
+            const double latA = std::abs(AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(posA).x);
+            const double latB = std::abs(AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(posB).x);
             if (latA > m_maxInterPlaneLatDeg || latB > m_maxInterPlaneLatDeg)
             {
                 active = false; // Polar seam shutdown
@@ -200,8 +200,8 @@ NtnIslTopology::UpdateTopology()
     }
 }
 
-NtnIslTopology::PathResult
-NtnIslTopology::ComputeShortestPath(uint32_t srcSatIdx, uint32_t dstSatIdx) const
+AerospaceIslTopology::PathResult
+AerospaceIslTopology::ComputeShortestPath(uint32_t srcSatIdx, uint32_t dstSatIdx) const
 {
     PathResult res;
     const size_t n = m_sats.size();
@@ -266,7 +266,7 @@ NtnIslTopology::ComputeShortestPath(uint32_t srcSatIdx, uint32_t dstSatIdx) cons
     }
     res.reachable = true;
     res.totalDistanceM = dist[dstSatIdx];
-    res.totalDelay = Seconds(res.totalDistanceM / ntn::SPEED_OF_LIGHT_MPS);
+    res.totalDelay = Seconds(res.totalDistanceM / aerospace::SPEED_OF_LIGHT_MPS);
     for (int cur = static_cast<int>(dstSatIdx); cur != -1; cur = prev[cur])
     {
         res.hops.push_back(static_cast<uint32_t>(cur));
@@ -275,14 +275,14 @@ NtnIslTopology::ComputeShortestPath(uint32_t srcSatIdx, uint32_t dstSatIdx) cons
     return res;
 }
 
-const std::vector<NtnIslTopology::IslLink>&
-NtnIslTopology::GetLinks() const
+const std::vector<AerospaceIslTopology::IslLink>&
+AerospaceIslTopology::GetLinks() const
 {
     return m_links;
 }
 
 uint32_t
-NtnIslTopology::GetActiveLinkCount() const
+AerospaceIslTopology::GetActiveLinkCount() const
 {
     uint32_t c = 0;
     for (const auto& l : m_links)

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-feeder-link-channel.h"
+#include "aerospace-feeder-link-channel.h"
 
-#include "ntn-common.h"
-#include "ntn-satellite-attitude.h"
+#include "aerospace-common.h"
+#include "aerospace-satellite-attitude.h"
 
 #include "ns3/double.h"
 #include "ns3/log.h"
@@ -14,59 +14,59 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnFeederLinkController");
-NS_OBJECT_ENSURE_REGISTERED(NtnFeederLinkController);
+NS_LOG_COMPONENT_DEFINE("AerospaceFeederLinkController");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceFeederLinkController);
 
 TypeId
-NtnFeederLinkController::GetTypeId()
+AerospaceFeederLinkController::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::NtnFeederLinkController")
+        TypeId("ns3::AerospaceFeederLinkController")
             .SetParent<Object>()
-            .SetGroupName("Ntn")
-            .AddConstructor<NtnFeederLinkController>()
+            .SetGroupName("Aerospace")
+            .AddConstructor<AerospaceFeederLinkController>()
             .AddAttribute("CarrierFrequencyHz",
                           "Feeder link carrier frequency [Hz] (default 30 GHz Ka-band).",
                           DoubleValue(30.0e9),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_carrierFreqHz),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_carrierFreqHz),
                           MakeDoubleChecker<double>(1e8))
             .AddAttribute("BandwidthHz",
                           "Feeder link channel bandwidth [Hz] (default 400 MHz).",
                           DoubleValue(400.0e6),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_bandwidthHz),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_bandwidthHz),
                           MakeDoubleChecker<double>(1e5))
             .AddAttribute("GatewayEirpDbw",
                           "Gateway antenna EIRP [dBW] (default 75 dBW).",
                           DoubleValue(75.0),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_gwEirpDbw),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_gwEirpDbw),
                           MakeDoubleChecker<double>())
             .AddAttribute("SatelliteGOverTDbK",
                           "Satellite feeder receive G/T [dB/K] (default 18 dB/K).",
                           DoubleValue(18.0),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_satGOverTDbK),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_satGOverTDbK),
                           MakeDoubleChecker<double>())
             .AddAttribute("MinGatewayElevationDeg",
                           "Minimum gateway elevation angle [deg] before feeder blackout.",
                           DoubleValue(5.0),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_minGwElevationDeg),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_minGwElevationDeg),
                           MakeDoubleChecker<double>(-90.0, 90.0))
             .AddAttribute("HpaOboPenaltyDb",
                           "Transparent HPA nonlinear output back-off SNR penalty [dB].",
                           DoubleValue(1.5),
-                          MakeDoubleAccessor(&NtnFeederLinkController::m_hpaOboPenaltyDb),
+                          MakeDoubleAccessor(&AerospaceFeederLinkController::m_hpaOboPenaltyDb),
                           MakeDoubleChecker<double>(0.0));
     return tid;
 }
 
-NtnFeederLinkController::NtnFeederLinkController() = default;
+AerospaceFeederLinkController::AerospaceFeederLinkController() = default;
 
-NtnFeederLinkController::~NtnFeederLinkController()
+AerospaceFeederLinkController::~AerospaceFeederLinkController()
 {
     Stop();
 }
 
 void
-NtnFeederLinkController::DoDispose()
+AerospaceFeederLinkController::DoDispose()
 {
     Stop();
     m_satMob = nullptr;
@@ -79,7 +79,7 @@ NtnFeederLinkController::DoDispose()
 }
 
 void
-NtnFeederLinkController::Configure(Ptr<const MobilityModel> satMob,
+AerospaceFeederLinkController::Configure(Ptr<const MobilityModel> satMob,
                                    Ptr<const MobilityModel> gwMob,
                                    Ptr<PointToPointChannel> p2pChannel,
                                    Ptr<RateErrorModel> satRxErr,
@@ -94,32 +94,32 @@ NtnFeederLinkController::Configure(Ptr<const MobilityModel> satMob,
 }
 
 void
-NtnFeederLinkController::SwitchGateway(Ptr<const MobilityModel> newGwMob)
+AerospaceFeederLinkController::SwitchGateway(Ptr<const MobilityModel> newGwMob)
 {
     m_gwMob = newGwMob;
     UpdateNow();
 }
 
 Ptr<const MobilityModel>
-NtnFeederLinkController::GetSatelliteMobility() const
+AerospaceFeederLinkController::GetSatelliteMobility() const
 {
     return m_satMob;
 }
 
 Ptr<const MobilityModel>
-NtnFeederLinkController::GetGatewayMobility() const
+AerospaceFeederLinkController::GetGatewayMobility() const
 {
     return m_gwMob;
 }
 
 void
-NtnFeederLinkController::SetImpairmentModel(Ptr<NtnImpairmentPropagationLossModel> model)
+AerospaceFeederLinkController::SetImpairmentModel(Ptr<AerospaceImpairmentPropagationLossModel> model)
 {
     m_impairment = model;
 }
 
 void
-NtnFeederLinkController::Start(Time updateInterval)
+AerospaceFeederLinkController::Start(Time updateInterval)
 {
     m_updateInterval = updateInterval;
     Stop();
@@ -127,12 +127,12 @@ NtnFeederLinkController::Start(Time updateInterval)
     if (m_updateInterval > Time(0))
     {
         m_updateEvent =
-            Simulator::Schedule(m_updateInterval, &NtnFeederLinkController::PeriodicUpdate, this);
+            Simulator::Schedule(m_updateInterval, &AerospaceFeederLinkController::PeriodicUpdate, this);
     }
 }
 
 void
-NtnFeederLinkController::Stop()
+AerospaceFeederLinkController::Stop()
 {
     if (m_updateEvent.IsPending())
     {
@@ -141,30 +141,30 @@ NtnFeederLinkController::Stop()
 }
 
 void
-NtnFeederLinkController::PeriodicUpdate()
+AerospaceFeederLinkController::PeriodicUpdate()
 {
     UpdateNow();
     if (m_updateInterval > Time(0))
     {
         m_updateEvent =
-            Simulator::Schedule(m_updateInterval, &NtnFeederLinkController::PeriodicUpdate, this);
+            Simulator::Schedule(m_updateInterval, &AerospaceFeederLinkController::PeriodicUpdate, this);
     }
 }
 
 void
-NtnFeederLinkController::UpdateNow()
+AerospaceFeederLinkController::UpdateNow()
 {
     if (!m_satMob || !m_gwMob)
     {
         return;
     }
-    const Vector satPos = ntn::GetEcefPosition(m_satMob);
-    const Vector gwPos = ntn::GetEcefPosition(m_gwMob);
+    const Vector satPos = aerospace::GetEcefPosition(m_satMob);
+    const Vector gwPos = aerospace::GetEcefPosition(m_gwMob);
     m_lastRangeM = CalculateDistance(satPos, gwPos);
-    m_lastElevDeg = NtnSatelliteAttitude::ComputeElevationAngleDeg(gwPos, satPos);
+    m_lastElevDeg = AerospaceSatelliteAttitude::ComputeElevationAngleDeg(gwPos, satPos);
     m_isVisible = (m_lastElevDeg >= m_minGwElevationDeg);
 
-    const Time delay = Seconds(m_lastRangeM / ntn::SPEED_OF_LIGHT_MPS);
+    const Time delay = Seconds(m_lastRangeM / aerospace::SPEED_OF_LIGHT_MPS);
     if (m_p2pChannel)
     {
         m_p2pChannel->SetAttribute("Delay", TimeValue(delay));
@@ -181,52 +181,52 @@ NtnFeederLinkController::UpdateNow()
 }
 
 double
-NtnFeederLinkController::GetCurrentElevationDeg() const
+AerospaceFeederLinkController::GetCurrentElevationDeg() const
 {
     return m_lastElevDeg;
 }
 
 double
-NtnFeederLinkController::GetCurrentSlantRangeM() const
+AerospaceFeederLinkController::GetCurrentSlantRangeM() const
 {
     return m_lastRangeM;
 }
 
 Time
-NtnFeederLinkController::GetCurrentOneWayDelay() const
+AerospaceFeederLinkController::GetCurrentOneWayDelay() const
 {
     if (!m_satMob || !m_gwMob)
     {
         return Seconds(0);
     }
     const double d =
-        CalculateDistance(ntn::GetEcefPosition(m_satMob), ntn::GetEcefPosition(m_gwMob));
-    return Seconds(d / ntn::SPEED_OF_LIGHT_MPS);
+        CalculateDistance(aerospace::GetEcefPosition(m_satMob), aerospace::GetEcefPosition(m_gwMob));
+    return Seconds(d / aerospace::SPEED_OF_LIGHT_MPS);
 }
 
 bool
-NtnFeederLinkController::IsVisible() const
+AerospaceFeederLinkController::IsVisible() const
 {
     return m_isVisible;
 }
 
 double
-NtnFeederLinkController::ComputeFeederSnrDb() const
+AerospaceFeederLinkController::ComputeFeederSnrDb() const
 {
     if (!m_satMob || !m_gwMob)
     {
         return 100.0;
     }
-    const Vector satPos = ntn::GetEcefPosition(m_satMob);
-    const Vector gwPos = ntn::GetEcefPosition(m_gwMob);
-    const double elevDeg = NtnSatelliteAttitude::ComputeElevationAngleDeg(gwPos, satPos);
+    const Vector satPos = aerospace::GetEcefPosition(m_satMob);
+    const Vector gwPos = aerospace::GetEcefPosition(m_gwMob);
+    const double elevDeg = AerospaceSatelliteAttitude::ComputeElevationAngleDeg(gwPos, satPos);
     if (elevDeg < m_minGwElevationDeg)
     {
         return -50.0; // Feeder blackout
     }
     const double dM = std::max(1.0, CalculateDistance(satPos, gwPos));
     const double fsplDb =
-        20.0 * std::log10(4.0 * M_PI * dM * m_carrierFreqHz / ntn::SPEED_OF_LIGHT_MPS);
+        20.0 * std::log10(4.0 * M_PI * dM * m_carrierFreqHz / aerospace::SPEED_OF_LIGHT_MPS);
 
     double extraLossDb = 0.0;
     if (m_impairment)
@@ -245,7 +245,7 @@ NtnFeederLinkController::ComputeFeederSnrDb() const
 }
 
 double
-NtnFeederLinkController::ComputeFeederSnrLinear() const
+AerospaceFeederLinkController::ComputeFeederSnrLinear() const
 {
     return std::pow(10.0, ComputeFeederSnrDb() / 10.0);
 }

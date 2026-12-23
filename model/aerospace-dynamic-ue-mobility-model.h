@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_DYNAMIC_UE_MOBILITY_MODEL_H
-#define NTN_DYNAMIC_UE_MOBILITY_MODEL_H
+#ifndef AEROSPACE_DYNAMIC_UE_MOBILITY_MODEL_H
+#define AEROSPACE_DYNAMIC_UE_MOBILITY_MODEL_H
 
 #include "ns3/geocentric-constant-position-mobility-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/vector.h"
 
 namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Dynamic ground, maritime, vehicular, or aeronautical UE mobility in WGS84 ECEF.
  *
  * Inherits GeocentricConstantPositionMobilityModel so ThreeGppNTNPropagationLossModel and
  * ThreeGppChannelModel treat the UE as a valid geocentric terminal while reporting live
  * time-varying ECEF position, ECEF velocity, and geodetic (lat, lon, alt).
  */
-class NTN_EXPORT NtnDynamicUeMobilityModel : public GeocentricConstantPositionMobilityModel
+class AEROSPACE_EXPORT AerospaceDynamicUeMobilityModel : public GeocentricConstantPositionMobilityModel
 {
   public:
     static TypeId GetTypeId();
 
-    NtnDynamicUeMobilityModel();
-    ~NtnDynamicUeMobilityModel() override = default;
+    AerospaceDynamicUeMobilityModel();
+    ~AerospaceDynamicUeMobilityModel() override = default;
 
     /**
      * @brief Set starting geodetic coordinates (latitude [deg], longitude [deg], altitude [m]).
@@ -68,4 +68,4 @@ class NTN_EXPORT NtnDynamicUeMobilityModel : public GeocentricConstantPositionMo
 
 } // namespace ns3
 
-#endif // NTN_DYNAMIC_UE_MOBILITY_MODEL_H
+#endif // AEROSPACE_DYNAMIC_UE_MOBILITY_MODEL_H

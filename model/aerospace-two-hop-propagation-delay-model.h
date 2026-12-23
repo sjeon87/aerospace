@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_TWO_HOP_PROPAGATION_DELAY_MODEL_H
-#define NTN_TWO_HOP_PROPAGATION_DELAY_MODEL_H
+#ifndef AEROSPACE_TWO_HOP_PROPAGATION_DELAY_MODEL_H
+#define AEROSPACE_TWO_HOP_PROPAGATION_DELAY_MODEL_H
 
 #include "ns3/mobility-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/propagation-delay-model.h"
 
 #include <cstdint>
@@ -15,7 +15,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Transparent (bent-pipe) 2-hop NTN propagation delay model.
  *
  * For any registered satellite node paired with a terrestrial Gateway (GW), computes:
@@ -23,13 +23,13 @@ namespace ns3
  * Supports dynamic Feeder-Link Switchover via SwitchGateway() and automatically falls back
  * to 1-hop speed-of-light delay d(a, b) / c for unregistered / regenerative links.
  */
-class NTN_EXPORT NtnTwoHopPropagationDelayModel : public PropagationDelayModel
+class AEROSPACE_EXPORT AerospaceTwoHopPropagationDelayModel : public PropagationDelayModel
 {
   public:
     static TypeId GetTypeId();
 
-    NtnTwoHopPropagationDelayModel();
-    ~NtnTwoHopPropagationDelayModel() override = default;
+    AerospaceTwoHopPropagationDelayModel();
+    ~AerospaceTwoHopPropagationDelayModel() override = default;
 
     /**
      * @brief Bind a satellite mobility (identified by its Node ID or raw pointer) to a
@@ -71,4 +71,4 @@ class NTN_EXPORT NtnTwoHopPropagationDelayModel : public PropagationDelayModel
 
 } // namespace ns3
 
-#endif // NTN_TWO_HOP_PROPAGATION_DELAY_MODEL_H
+#endif // AEROSPACE_TWO_HOP_PROPAGATION_DELAY_MODEL_H

@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_VISIBILITY_FILTER_H
-#define NTN_VISIBILITY_FILTER_H
+#ifndef AEROSPACE_VISIBILITY_FILTER_H
+#define AEROSPACE_VISIBILITY_FILTER_H
 
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/spectrum-transmit-filter.h"
 
 namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Constellation-scalable NTN SpectrumTransmitFilter pruning links below minimum
  *        elevation angle, beyond maximum slant range, or outside beam cone before 3GPP
  *        channel matrix generation.
  */
-class NTN_EXPORT NtnVisibilityFilter : public SpectrumTransmitFilter
+class AEROSPACE_EXPORT AerospaceVisibilityFilter : public SpectrumTransmitFilter
 {
   public:
     static TypeId GetTypeId();
 
-    NtnVisibilityFilter();
-    ~NtnVisibilityFilter() override = default;
+    AerospaceVisibilityFilter();
+    ~AerospaceVisibilityFilter() override = default;
 
     void SetMinElevationDeg(double minElevDeg);
     double GetMinElevationDeg() const;
@@ -46,4 +46,4 @@ class NTN_EXPORT NtnVisibilityFilter : public SpectrumTransmitFilter
 
 } // namespace ns3
 
-#endif // NTN_VISIBILITY_FILTER_H
+#endif // AEROSPACE_VISIBILITY_FILTER_H

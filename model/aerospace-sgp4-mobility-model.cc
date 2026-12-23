@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-sgp4-mobility-model.h"
+#include "aerospace-sgp4-mobility-model.h"
 
 #include "ns3/double.h"
 #include "ns3/log.h"
@@ -14,8 +14,8 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnSgp4MobilityModel");
-NS_OBJECT_ENSURE_REGISTERED(NtnSgp4MobilityModel);
+NS_LOG_COMPONENT_DEFINE("AerospaceSgp4MobilityModel");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceSgp4MobilityModel);
 
 namespace
 {
@@ -86,30 +86,30 @@ YmdToJulianDate(int year, double dayOfYear)
 } // namespace
 
 TypeId
-NtnSgp4MobilityModel::GetTypeId()
+AerospaceSgp4MobilityModel::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::NtnSgp4MobilityModel")
+        TypeId("ns3::AerospaceSgp4MobilityModel")
             .SetParent<GeocentricConstantPositionMobilityModel>()
-            .SetGroupName("Ntn")
-            .AddConstructor<NtnSgp4MobilityModel>()
+            .SetGroupName("Aerospace")
+            .AddConstructor<AerospaceSgp4MobilityModel>()
             .AddAttribute("EpochOffset",
                           "Simulation time offset from TLE epoch (default 0 s).",
                           TimeValue(Seconds(0)),
-                          MakeTimeAccessor(&NtnSgp4MobilityModel::SetEpochOffset,
-                                           &NtnSgp4MobilityModel::GetEpochOffset),
+                          MakeTimeAccessor(&AerospaceSgp4MobilityModel::SetEpochOffset,
+                                           &AerospaceSgp4MobilityModel::GetEpochOffset),
                           MakeTimeChecker());
     return tid;
 }
 
-NtnSgp4MobilityModel::NtnSgp4MobilityModel()
+AerospaceSgp4MobilityModel::AerospaceSgp4MobilityModel()
 {
     // Default to a 600 km 53-deg LEO orbit until configured
     SetCircularOrbit(600.0, 53.0, 0.0, 0.0);
 }
 
 bool
-NtnSgp4MobilityModel::SetTle(const std::string& line1, const std::string& line2)
+AerospaceSgp4MobilityModel::SetTle(const std::string& line1, const std::string& line2)
 {
     if (line1.size() < 68 || line2.size() < 63 || line1[0] != '1' || line2[0] != '2')
     {
@@ -140,7 +140,7 @@ NtnSgp4MobilityModel::SetTle(const std::string& line1, const std::string& line2)
 }
 
 void
-NtnSgp4MobilityModel::SetOrbitalElements(const OrbitalElements& elements)
+AerospaceSgp4MobilityModel::SetOrbitalElements(const OrbitalElements& elements)
 {
     m_elem = elements;
     InitializeSgp4();
@@ -148,7 +148,7 @@ NtnSgp4MobilityModel::SetOrbitalElements(const OrbitalElements& elements)
 }
 
 void
-NtnSgp4MobilityModel::SetCircularOrbit(double altitudeKm,
+AerospaceSgp4MobilityModel::SetCircularOrbit(double altitudeKm,
                                        double inclinationDeg,
                                        double raanDeg,
                                        double meanAnomalyDeg,
@@ -169,19 +169,19 @@ NtnSgp4MobilityModel::SetCircularOrbit(double altitudeKm,
 }
 
 void
-NtnSgp4MobilityModel::SetEpochOffset(Time offset)
+AerospaceSgp4MobilityModel::SetEpochOffset(Time offset)
 {
     m_epochOffset = offset;
 }
 
 Time
-NtnSgp4MobilityModel::GetEpochOffset() const
+AerospaceSgp4MobilityModel::GetEpochOffset() const
 {
     return m_epochOffset;
 }
 
 void
-NtnSgp4MobilityModel::InitializeSgp4()
+AerospaceSgp4MobilityModel::InitializeSgp4()
 {
     const double ecc = m_elem.eccentricity;
     const double incl = m_elem.inclinationRad;
@@ -333,7 +333,7 @@ NtnSgp4MobilityModel::InitializeSgp4()
 }
 
 double
-NtnSgp4MobilityModel::ComputeGmstRad(double jd)
+AerospaceSgp4MobilityModel::ComputeGmstRad(double jd)
 {
     // IAU-1982 GMST formula (Vallado Sec. 3.5)
     const double tut1 = (jd - 2451545.0) / 36525.0;
@@ -344,7 +344,7 @@ NtnSgp4MobilityModel::ComputeGmstRad(double jd)
 }
 
 std::pair<Vector, Vector>
-NtnSgp4MobilityModel::PropagateTemeKm(Time t) const
+AerospaceSgp4MobilityModel::PropagateTemeKm(Time t) const
 {
     const double tsince = (t + m_epochOffset).GetSeconds() / SEC_PER_MIN; // minutes since epoch
 
@@ -490,7 +490,7 @@ NtnSgp4MobilityModel::PropagateTemeKm(Time t) const
 }
 
 std::pair<Vector, Vector>
-NtnSgp4MobilityModel::PropagateEcef(Time t) const
+AerospaceSgp4MobilityModel::PropagateEcef(Time t) const
 {
     auto [rTemeKm, vTemeKmS] = PropagateTemeKm(t);
     const double jdNow = m_elem.epochJd + (t + m_epochOffset).GetSeconds() / 86400.0;
@@ -508,17 +508,17 @@ NtnSgp4MobilityModel::PropagateEcef(Time t) const
     const double vyRot = (-sG * vTemeKmS.x + cG * vTemeKmS.y) * 1000.0;
     const double vzRot = vTemeKmS.z * 1000.0;
 
-    const double vx = vxRot + ntn::EARTH_OMEGA_RAD_S * ry;
-    const double vy = vyRot - ntn::EARTH_OMEGA_RAD_S * rx;
+    const double vx = vxRot + aerospace::EARTH_OMEGA_RAD_S * ry;
+    const double vy = vyRot - aerospace::EARTH_OMEGA_RAD_S * rx;
     const double vz = vzRot;
 
     return {Vector(rx, ry, rz), Vector(vx, vy, vz)};
 }
 
 Vector
-NtnSgp4MobilityModel::EcefToGeodeticWgs84(const Vector& ecefM)
+AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(const Vector& ecefM)
 {
-    constexpr double a = ntn::WGS84_A_M;
+    constexpr double a = aerospace::WGS84_A_M;
     constexpr double f = 1.0 / 298.257223563;
     constexpr double e2 = f * (2.0 - f);
     const double p = std::hypot(ecefM.x, ecefM.y);
@@ -537,11 +537,11 @@ NtnSgp4MobilityModel::EcefToGeodeticWgs84(const Vector& ecefM)
     return Vector(latRad * RAD2DEG, lonRad * RAD2DEG, altM);
 }
 
-ntn::NtnEphemerisState
-NtnSgp4MobilityModel::GetEphemerisStateVector(Time now, Time validity) const
+aerospace::AerospaceEphemerisState
+AerospaceSgp4MobilityModel::GetEphemerisStateVector(Time now, Time validity) const
 {
     auto [pos, vel] = PropagateEcef(now);
-    ntn::NtnEphemerisState st;
+    aerospace::AerospaceEphemerisState st;
     st.positionEcef = pos;
     st.velocityEcef = vel;
     st.epochTime = now;
@@ -550,49 +550,49 @@ NtnSgp4MobilityModel::GetEphemerisStateVector(Time now, Time validity) const
 }
 
 double
-NtnSgp4MobilityModel::GetOrbitalPeriodSeconds() const
+AerospaceSgp4MobilityModel::GetOrbitalPeriodSeconds() const
 {
     return (m_noUnkozai > 0.0) ? (TWO_PI / m_noUnkozai * SEC_PER_MIN) : 0.0;
 }
 
 bool
-NtnSgp4MobilityModel::IsDeepSpace() const
+AerospaceSgp4MobilityModel::IsDeepSpace() const
 {
     return m_isDeepSpace;
 }
 
-const NtnSgp4MobilityModel::OrbitalElements&
-NtnSgp4MobilityModel::GetOrbitalElements() const
+const AerospaceSgp4MobilityModel::OrbitalElements&
+AerospaceSgp4MobilityModel::GetOrbitalElements() const
 {
     return m_elem;
 }
 
 Vector
-NtnSgp4MobilityModel::DoGetGeocentricPosition() const
+AerospaceSgp4MobilityModel::DoGetGeocentricPosition() const
 {
     return PropagateEcef(Simulator::Now()).first;
 }
 
 Vector
-NtnSgp4MobilityModel::DoGetGeographicPosition() const
+AerospaceSgp4MobilityModel::DoGetGeographicPosition() const
 {
     return EcefToGeodeticWgs84(DoGetGeocentricPosition());
 }
 
 Vector
-NtnSgp4MobilityModel::DoGetPosition() const
+AerospaceSgp4MobilityModel::DoGetPosition() const
 {
     return DoGetGeocentricPosition();
 }
 
 void
-NtnSgp4MobilityModel::DoSetPosition(const Vector& /*position*/)
+AerospaceSgp4MobilityModel::DoSetPosition(const Vector& /*position*/)
 {
     // Orbit-driven mobility: configure via SetTle / SetOrbitalElements / SetCircularOrbit
 }
 
 Vector
-NtnSgp4MobilityModel::DoGetVelocity() const
+AerospaceSgp4MobilityModel::DoGetVelocity() const
 {
     return PropagateEcef(Simulator::Now()).second;
 }

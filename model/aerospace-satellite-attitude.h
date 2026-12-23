@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_SATELLITE_ATTITUDE_H
-#define NTN_SATELLITE_ATTITUDE_H
+#ifndef AEROSPACE_SATELLITE_ATTITUDE_H
+#define AEROSPACE_SATELLITE_ATTITUDE_H
 
 #include "ns3/angles.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/ptr.h"
 #include "ns3/uniform-planar-array.h"
 #include "ns3/vector.h"
@@ -16,11 +16,11 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief 3-axis satellite LVLH attitude, ECEF GCS antenna pointing, 3GPP TR 38.821 UV-plane
  *        hexagonal multi-beam layout, and CircularApertureAntennaModel UPA helpers.
  */
-class NTN_EXPORT NtnSatelliteAttitude
+class AEROSPACE_EXPORT AerospaceSatelliteAttitude
 {
   public:
     /**
@@ -119,4 +119,4 @@ class NTN_EXPORT NtnSatelliteAttitude
 
 } // namespace ns3
 
-#endif // NTN_SATELLITE_ATTITUDE_H
+#endif // AEROSPACE_SATELLITE_ATTITUDE_H

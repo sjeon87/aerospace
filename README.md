@@ -1,4 +1,4 @@
-# ns-3 NTN Core Module (`contrib/ntn`)
+# ns-3 Aerospace Module (`contrib/aerospace`)
 
 Standalone ns-3 module providing radio-technology-agnostic Non-Terrestrial Network (NTN) building blocks for LEO, MEO, GEO, and HEO satellite constellations:
 

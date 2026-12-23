@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_SGP4_MOBILITY_MODEL_H
-#define NTN_SGP4_MOBILITY_MODEL_H
+#ifndef AEROSPACE_SGP4_MOBILITY_MODEL_H
+#define AEROSPACE_SGP4_MOBILITY_MODEL_H
 
-#include "ntn-common.h"
+#include "aerospace-common.h"
 
 #include "ns3/geocentric-constant-position-mobility-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/vector.h"
 
 #include <cstdint>
@@ -17,7 +17,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Self-contained C++17 SGP4/SDP4 orbital propagator and NORAD TLE mobility model.
  *
  * Implements Brouwer/Kozai mean-motion recovery, secular J2/J3/J4 perturbations, atmospheric
@@ -27,13 +27,13 @@ namespace ns3
  * Inherits GeocentricConstantPositionMobilityModel so ThreeGppNTNPropagationLossModel and
  * ThreeGppChannelModel recognize the node natively as an NTN satellite in WGS84 ECEF coordinates.
  */
-class NTN_EXPORT NtnSgp4MobilityModel : public GeocentricConstantPositionMobilityModel
+class AEROSPACE_EXPORT AerospaceSgp4MobilityModel : public GeocentricConstantPositionMobilityModel
 {
   public:
     static TypeId GetTypeId();
 
-    NtnSgp4MobilityModel();
-    ~NtnSgp4MobilityModel() override = default;
+    AerospaceSgp4MobilityModel();
+    ~AerospaceSgp4MobilityModel() override = default;
 
     /**
      * @brief Parsed orbital elements (from NORAD 2-line TLE or direct Walker/Keplerian setup).
@@ -93,7 +93,7 @@ class NTN_EXPORT NtnSgp4MobilityModel : public GeocentricConstantPositionMobilit
     /**
      * @brief Export SIB19-compatible ECEF ephemeris state vector at time @p now.
      */
-    ntn::NtnEphemerisState GetEphemerisStateVector(Time now,
+    aerospace::AerospaceEphemerisState GetEphemerisStateVector(Time now,
                                                    Time validity = Seconds(60.0)) const;
 
     /**
@@ -173,4 +173,4 @@ class NTN_EXPORT NtnSgp4MobilityModel : public GeocentricConstantPositionMobilit
 
 } // namespace ns3
 
-#endif // NTN_SGP4_MOBILITY_MODEL_H
+#endif // AEROSPACE_SGP4_MOBILITY_MODEL_H

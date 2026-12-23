@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#ifndef NTN_FEEDER_LINK_CHANNEL_H
-#define NTN_FEEDER_LINK_CHANNEL_H
+#ifndef AEROSPACE_FEEDER_LINK_CHANNEL_H
+#define AEROSPACE_FEEDER_LINK_CHANNEL_H
 
-#include "ntn-propagation-loss-model.h"
+#include "aerospace-propagation-loss-model.h"
 
 #include "ns3/error-model.h"
 #include "ns3/event-id.h"
 #include "ns3/mobility-model.h"
 #include "ns3/nstime.h"
-#include "ns3/ntn-export.h"
+#include "ns3/aerospace-export.h"
 #include "ns3/object.h"
 #include "ns3/point-to-point-channel.h"
 #include "ns3/ptr.h"
@@ -18,7 +18,7 @@ namespace ns3
 {
 
 /**
- * @ingroup ntn
+ * @ingroup aerospace
  * @brief Dynamic satellite-to-gateway Feeder Link model (Ka/Q/V-band or Optical).
  *
  * Drives a PointToPointChannel + RateErrorModel between an orbiting satellite and a terrestrial
@@ -26,13 +26,13 @@ namespace ns3
  * instantaneous feeder-link SNR (including ITU-R P.618 rain, ITU-R P.840 cloud, and HPA output
  * back-off / nonlinear distortion for transparent bent-pipe payloads).
  */
-class NTN_EXPORT NtnFeederLinkController : public Object
+class AEROSPACE_EXPORT AerospaceFeederLinkController : public Object
 {
   public:
     static TypeId GetTypeId();
 
-    NtnFeederLinkController();
-    ~NtnFeederLinkController() override;
+    AerospaceFeederLinkController();
+    ~AerospaceFeederLinkController() override;
     void DoDispose() override;
 
     /**
@@ -78,7 +78,7 @@ class NTN_EXPORT NtnFeederLinkController : public Object
     /**
      * @brief Optional rain/cloud impairment model applied to the Ka/Q/V feeder link.
      */
-    void SetImpairmentModel(Ptr<NtnImpairmentPropagationLossModel> model);
+    void SetImpairmentModel(Ptr<AerospaceImpairmentPropagationLossModel> model);
 
   private:
     void PeriodicUpdate();
@@ -88,7 +88,7 @@ class NTN_EXPORT NtnFeederLinkController : public Object
     Ptr<PointToPointChannel> m_p2pChannel;
     Ptr<RateErrorModel> m_satRxErr;
     Ptr<RateErrorModel> m_gwRxErr;
-    Ptr<NtnImpairmentPropagationLossModel> m_impairment;
+    Ptr<AerospaceImpairmentPropagationLossModel> m_impairment;
 
     double m_carrierFreqHz{30.0e9};    //!< Ka-band feeder link default (30 GHz)
     double m_bandwidthHz{400.0e6};     //!< Feeder bandwidth [Hz]
@@ -106,4 +106,4 @@ class NTN_EXPORT NtnFeederLinkController : public Object
 
 } // namespace ns3
 
-#endif // NTN_FEEDER_LINK_CHANNEL_H
+#endif // AEROSPACE_FEEDER_LINK_CHANNEL_H

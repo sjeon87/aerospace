@@ -6,7 +6,7 @@
 #include "ns3/isotropic-antenna-model.h"
 #include "ns3/leo-circular-orbit-mobility-model.h"
 #include "ns3/node.h"
-#include "ns3/ntn-common.h"
+#include "ns3/aerospace-common.h"
 #include "ns3/pointer.h"
 #include "ns3/simulator.h"
 #include "ns3/test.h"
@@ -24,10 +24,10 @@ namespace ns3
 namespace
 {
 
-class NtnCommonBasicTestCase : public TestCase
+class AerospaceCommonBasicTestCase : public TestCase
 {
   public:
-    NtnCommonBasicTestCase()
+    AerospaceCommonBasicTestCase()
         : TestCase("Verify NTN common ephemeris and TA common helpers")
     {
     }
@@ -35,7 +35,7 @@ class NtnCommonBasicTestCase : public TestCase
   private:
     void DoRun() override
     {
-        ntn::NtnEphemerisState eph;
+        aerospace::AerospaceEphemerisState eph;
         eph.positionEcef = Vector(7000e3, 0.0, 0.0);
         eph.velocityEcef = Vector(0.0, 7500.0, 0.0);
         eph.epochTime = Seconds(1.0);
@@ -43,7 +43,7 @@ class NtnCommonBasicTestCase : public TestCase
         NS_TEST_ASSERT_MSG_EQ_TOL(p.x, 7000e3, 1e-6, "X mismatch");
         NS_TEST_ASSERT_MSG_EQ_TOL(p.y, 15000.0, 1e-6, "Y mismatch");
 
-        ntn::NtnTaCommonInfo ta;
+        aerospace::AerospaceTaCommonInfo ta;
         ta.taCommonSec = 0.010;
         ta.taCommonDriftSecPerSec = -1e-5;
         ta.taCommonDriftVariant = 2e-6;
@@ -55,10 +55,10 @@ class NtnCommonBasicTestCase : public TestCase
     }
 };
 
-class NtnPhase0CoreFixesTestCase : public TestCase
+class AerospacePhase0CoreFixesTestCase : public TestCase
 {
   public:
-    NtnPhase0CoreFixesTestCase()
+    AerospacePhase0CoreFixesTestCase()
         : TestCase("Verify Phase 0 ns-3 core NTN mobility, antenna, and propagation fixes")
     {
     }
@@ -73,7 +73,7 @@ class NtnPhase0CoreFixesTestCase : public TestCase
         satMob->SetAttribute("Altitude", DoubleValue(600.0));
         satMob->SetAttribute("Inclination", DoubleValue(53.0));
         satMob->SetAttribute("Resolution", TimeValue(Seconds(0)));
-        satMob->SetAttribute("EarthRotationPeriod", TimeValue(Seconds(ntn::SIDEREAL_DAY_SECONDS)));
+        satMob->SetAttribute("EarthRotationPeriod", TimeValue(Seconds(aerospace::SIDEREAL_DAY_SECONDS)));
         satNode->AggregateObject(satMob);
         satMob->SetPosition(Vector(0.0, 0.0, 0.0));
 
@@ -118,13 +118,13 @@ class NtnPhase0CoreFixesTestCase : public TestCase
         Ptr<Node> geoNode = CreateObject<Node>();
         Ptr<LeoCircularOrbitMobilityModel> geoMob = CreateObject<LeoCircularOrbitMobilityModel>();
         // Equilibrium radius for GeographicPositions::LEO_EARTH_GGC and sidereal day
-        const double omegaE = 2.0 * M_PI / ntn::SIDEREAL_DAY_SECONDS;
+        const double omegaE = 2.0 * M_PI / aerospace::SIDEREAL_DAY_SECONDS;
         const double rGeo = std::cbrt(GeographicPositions::LEO_EARTH_GGC / (omegaE * omegaE));
         const double altGeoKm = (rGeo - GeographicPositions::EARTH_SPHERE_RADIUS) / 1000.0;
         geoMob->SetAttribute("Altitude", DoubleValue(altGeoKm));
         geoMob->SetAttribute("Inclination", DoubleValue(0.0));
         geoMob->SetAttribute("Resolution", TimeValue(Seconds(0)));
-        geoMob->SetAttribute("EarthRotationPeriod", TimeValue(Seconds(ntn::SIDEREAL_DAY_SECONDS)));
+        geoMob->SetAttribute("EarthRotationPeriod", TimeValue(Seconds(aerospace::SIDEREAL_DAY_SECONDS)));
         geoNode->AggregateObject(geoMob);
         geoMob->SetPosition(Vector(127.0, 0.0, 0.0));
 
@@ -169,18 +169,18 @@ class NtnPhase0CoreFixesTestCase : public TestCase
     }
 };
 
-class NtnModuleTestSuite : public TestSuite
+class AerospaceModuleTestSuite : public TestSuite
 {
   public:
-    NtnModuleTestSuite()
-        : TestSuite("ntn-module", Type::UNIT)
+    AerospaceModuleTestSuite()
+        : TestSuite("aerospace-module", Type::UNIT)
     {
-        AddTestCase(new NtnCommonBasicTestCase(), Duration::QUICK);
-        AddTestCase(new NtnPhase0CoreFixesTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceCommonBasicTestCase(), Duration::QUICK);
+        AddTestCase(new AerospacePhase0CoreFixesTestCase(), Duration::QUICK);
     }
 };
 
-static NtnModuleTestSuite g_ntnModuleTestSuite;
+static AerospaceModuleTestSuite g_aerospaceModuleTestSuite;
 
 } // namespace
 

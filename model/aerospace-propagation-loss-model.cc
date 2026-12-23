@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-#include "ntn-propagation-loss-model.h"
+#include "aerospace-propagation-loss-model.h"
 
-#include "ntn-common.h"
-#include "ntn-satellite-attitude.h"
+#include "aerospace-common.h"
+#include "aerospace-satellite-attitude.h"
 
 #include "ns3/boolean.h"
 #include "ns3/double.h"
@@ -19,28 +19,28 @@
 namespace ns3
 {
 
-NS_LOG_COMPONENT_DEFINE("NtnImpairmentPropagationLossModel");
-NS_OBJECT_ENSURE_REGISTERED(NtnImpairmentPropagationLossModel);
+NS_LOG_COMPONENT_DEFINE("AerospaceImpairmentPropagationLossModel");
+NS_OBJECT_ENSURE_REGISTERED(AerospaceImpairmentPropagationLossModel);
 
 TypeId
-NtnImpairmentPropagationLossModel::GetTypeId()
+AerospaceImpairmentPropagationLossModel::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::NtnImpairmentPropagationLossModel")
+        TypeId("ns3::AerospaceImpairmentPropagationLossModel")
             .SetParent<PropagationLossModel>()
-            .SetGroupName("Ntn")
-            .AddConstructor<NtnImpairmentPropagationLossModel>()
+            .SetGroupName("Aerospace")
+            .AddConstructor<AerospaceImpairmentPropagationLossModel>()
             .AddAttribute("Frequency",
                           "Carrier frequency in Hz (default 2 GHz).",
                           DoubleValue(2.0e9),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_frequencyHz),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_frequencyHz),
                           MakeDoubleChecker<double>(1e6))
             .AddAttribute("BuildingType",
                           "ITU-R P.2109 building entry loss category (Outdoor, Traditional, "
                           "ThermallyEfficient).",
                           EnumValue(OUTDOOR),
                           MakeEnumAccessor<BuildingType>(
-                              &NtnImpairmentPropagationLossModel::m_buildingType),
+                              &AerospaceImpairmentPropagationLossModel::m_buildingType),
                           MakeEnumChecker(OUTDOOR,
                                           "Outdoor",
                                           TRADITIONAL,
@@ -50,59 +50,59 @@ NtnImpairmentPropagationLossModel::GetTypeId()
             .AddAttribute("RainRateMmHr",
                           "ITU-R P.618 rainfall rate R [mm/h] (0 = clear sky).",
                           DoubleValue(0.0),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_rainRateMmHr),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_rainRateMmHr),
                           MakeDoubleChecker<double>(0.0))
             .AddAttribute("RainHeightKm",
                           "ITU-R P.839 rain height h_R [km] (default 4.0 km).",
                           DoubleValue(4.0),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_rainHeightKm),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_rainHeightKm),
                           MakeDoubleChecker<double>(0.5))
             .AddAttribute("CloudLwcKgM2",
                           "ITU-R P.840 columnar cloud liquid water content L [kg/m^2] (0 = clear).",
                           DoubleValue(0.0),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_cloudLwcKgM2),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_cloudLwcKgM2),
                           MakeDoubleChecker<double>(0.0))
             .AddAttribute("EnableFaradayRotation",
                           "Enable ionospheric Faraday rotation polarization loss.",
                           BooleanValue(false),
-                          MakeBooleanAccessor(&NtnImpairmentPropagationLossModel::m_enableFaraday),
+                          MakeBooleanAccessor(&AerospaceImpairmentPropagationLossModel::m_enableFaraday),
                           MakeBooleanChecker())
             .AddAttribute("IsCircularPolarized",
                           "True if satellite & terminal use circular polarization (0 dB Faraday).",
                           BooleanValue(true),
-                          MakeBooleanAccessor(&NtnImpairmentPropagationLossModel::m_isCircularPol),
+                          MakeBooleanAccessor(&AerospaceImpairmentPropagationLossModel::m_isCircularPol),
                           MakeBooleanChecker())
             .AddAttribute("VtecTecU",
                           "Ionospheric vertical TEC in TECU (10^16 electrons/m^2).",
                           DoubleValue(40.0),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_vtecTecU),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_vtecTecU),
                           MakeDoubleChecker<double>(0.0))
             .AddAttribute("EnableScintillation",
                           "Enable time-correlated ionospheric/tropospheric scintillation fading.",
                           BooleanValue(false),
                           MakeBooleanAccessor(
-                              &NtnImpairmentPropagationLossModel::m_enableScintillation),
+                              &AerospaceImpairmentPropagationLossModel::m_enableScintillation),
                           MakeBooleanChecker())
             .AddAttribute("ScintillationStdDb",
                           "Scintillation amplitude fading standard deviation [dB].",
                           DoubleValue(0.5),
-                          MakeDoubleAccessor(&NtnImpairmentPropagationLossModel::m_scintStdDb),
+                          MakeDoubleAccessor(&AerospaceImpairmentPropagationLossModel::m_scintStdDb),
                           MakeDoubleChecker<double>(0.0))
             .AddAttribute("ScintillationCorrelationTime",
                           "Temporal correlation constant for AR(1) scintillation process.",
                           TimeValue(Seconds(1.0)),
-                          MakeTimeAccessor(&NtnImpairmentPropagationLossModel::m_scintCorrTime),
+                          MakeTimeAccessor(&AerospaceImpairmentPropagationLossModel::m_scintCorrTime),
                           MakeTimeChecker());
     return tid;
 }
 
-NtnImpairmentPropagationLossModel::NtnImpairmentPropagationLossModel()
+AerospaceImpairmentPropagationLossModel::AerospaceImpairmentPropagationLossModel()
 {
     m_rng = CreateObject<NormalRandomVariable>();
 }
 
 double
-NtnImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(double freqGHz,
+AerospaceImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(double freqGHz,
                                                               double elevDeg,
                                                               BuildingType buildingType)
 {
@@ -124,7 +124,7 @@ NtnImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(double freqGHz,
 }
 
 double
-NtnImpairmentPropagationLossModel::ComputeItuP618RainLossDb(double freqGHz,
+AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(double freqGHz,
                                                             double elevDeg,
                                                             double rainRateMmHr,
                                                             double rainHeightKm)
@@ -173,7 +173,7 @@ NtnImpairmentPropagationLossModel::ComputeItuP618RainLossDb(double freqGHz,
 }
 
 double
-NtnImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(double freqGHz,
+AerospaceImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(double freqGHz,
                                                              double elevDeg,
                                                              double cloudLwcKgM2)
 {
@@ -190,7 +190,7 @@ NtnImpairmentPropagationLossModel::ComputeItuP840CloudLossDb(double freqGHz,
 }
 
 double
-NtnImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(double freqGHz,
+AerospaceImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(double freqGHz,
                                                                 double elevDeg,
                                                                 double vtecTecU,
                                                                 double bParallelTesla,
@@ -214,20 +214,20 @@ NtnImpairmentPropagationLossModel::ComputeFaradayRotationLossDb(double freqGHz,
 }
 
 double
-NtnImpairmentPropagationLossModel::ComputeTotalImpairmentDb(Ptr<MobilityModel> a,
+AerospaceImpairmentPropagationLossModel::ComputeTotalImpairmentDb(Ptr<MobilityModel> a,
                                                             Ptr<MobilityModel> b) const
 {
     if (!a || !b)
     {
         return 0.0;
     }
-    const Vector posA = ntn::GetEcefPosition(a);
-    const Vector posB = ntn::GetEcefPosition(b);
+    const Vector posA = aerospace::GetEcefPosition(a);
+    const Vector posB = aerospace::GetEcefPosition(b);
     // Identify higher-altitude node as satellite and lower-altitude node as terminal
     const bool aIsSat = (posA.GetLength() >= posB.GetLength());
     const Vector satPos = aIsSat ? posA : posB;
     const Vector termPos = aIsSat ? posB : posA;
-    const double elevDeg = NtnSatelliteAttitude::ComputeElevationAngleDeg(termPos, satPos);
+    const double elevDeg = AerospaceSatelliteAttitude::ComputeElevationAngleDeg(termPos, satPos);
     const double freqGHz = m_frequencyHz / 1.0e9;
 
     double lossDb = 0.0;
@@ -269,7 +269,7 @@ NtnImpairmentPropagationLossModel::ComputeTotalImpairmentDb(Ptr<MobilityModel> a
 }
 
 double
-NtnImpairmentPropagationLossModel::DoCalcRxPower(double txPowerDbm,
+AerospaceImpairmentPropagationLossModel::DoCalcRxPower(double txPowerDbm,
                                                  Ptr<MobilityModel> a,
                                                  Ptr<MobilityModel> b) const
 {
@@ -277,7 +277,7 @@ NtnImpairmentPropagationLossModel::DoCalcRxPower(double txPowerDbm,
 }
 
 int64_t
-NtnImpairmentPropagationLossModel::DoAssignStreams(int64_t stream)
+AerospaceImpairmentPropagationLossModel::DoAssignStreams(int64_t stream)
 {
     m_rng->SetStream(stream);
     return 1;
