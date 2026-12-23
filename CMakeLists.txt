@@ -5,6 +5,8 @@ build_lib(
   SOURCE_FILES
     model/ntn-common.cc
     model/ntn-dynamic-ue-mobility-model.cc
+    model/ntn-feeder-link-channel.cc
+    model/ntn-isl-topology.cc
     model/ntn-markov-channel-condition-model.cc
     model/ntn-propagation-loss-model.cc
     model/ntn-satellite-attitude.cc
@@ -14,6 +16,8 @@ build_lib(
   HEADER_FILES
     model/ntn-common.h
     model/ntn-dynamic-ue-mobility-model.h
+    model/ntn-feeder-link-channel.h
+    model/ntn-isl-topology.h
     model/ntn-markov-channel-condition-model.h
     model/ntn-propagation-loss-model.h
     model/ntn-satellite-attitude.h

@@ -69,7 +69,8 @@ NtnTwoHopPropagationDelayModel::GetFeederOneWayDelay(Ptr<const MobilityModel> sa
     {
         return Seconds(0);
     }
-    const double dFeederM = satMob->GetDistanceFrom(gwMob);
+    const double dFeederM =
+        CalculateDistance(ntn::GetEcefPosition(satMob), ntn::GetEcefPosition(gwMob));
     return Seconds(dFeederM / ntn::SPEED_OF_LIGHT_MPS) + m_transponderDelay;
 }
 
@@ -98,17 +99,23 @@ NtnTwoHopPropagationDelayModel::GetDelay(Ptr<MobilityModel> a, Ptr<MobilityModel
     {
         return Seconds(0);
     }
-    const double serviceDistM = a->GetDistanceFrom(b);
+    const Vector posA = ntn::GetEcefPosition(a);
+    const Vector posB = ntn::GetEcefPosition(b);
+    const double serviceDistM = CalculateDistance(posA, posB);
     Time total = Seconds(serviceDistM / ntn::SPEED_OF_LIGHT_MPS);
 
     // Check if either endpoint is a transparent satellite bound to a terrestrial gateway
     if (Ptr<const MobilityModel> gwA = GetGatewayForSatellite(a))
     {
-        total += Seconds(a->GetDistanceFrom(gwA) / ntn::SPEED_OF_LIGHT_MPS) + m_transponderDelay;
+        total += Seconds(CalculateDistance(posA, ntn::GetEcefPosition(gwA)) /
+                         ntn::SPEED_OF_LIGHT_MPS) +
+                 m_transponderDelay;
     }
     else if (Ptr<const MobilityModel> gwB = GetGatewayForSatellite(b))
     {
-        total += Seconds(b->GetDistanceFrom(gwB) / ntn::SPEED_OF_LIGHT_MPS) + m_transponderDelay;
+        total += Seconds(CalculateDistance(posB, ntn::GetEcefPosition(gwB)) /
+                         ntn::SPEED_OF_LIGHT_MPS) +
+                 m_transponderDelay;
     }
     return total;
 }
