@@ -2,6 +2,8 @@
 
 #include "ntn-common.h"
 
+#include "ns3/geocentric-constant-position-mobility-model.h"
+
 #include <algorithm>
 
 namespace ns3
@@ -112,6 +114,20 @@ std::ostream&
 operator<<(std::ostream& os, NtnCellType type)
 {
     return os << ToString(type);
+}
+
+Vector
+GetEcefPosition(Ptr<const MobilityModel> mob)
+{
+    if (!mob)
+    {
+        return Vector(0.0, 0.0, 0.0);
+    }
+    if (auto geo = DynamicCast<const GeocentricConstantPositionMobilityModel>(mob))
+    {
+        return geo->GetGeocentricPosition();
+    }
+    return mob->GetPosition();
 }
 
 } // namespace ntn

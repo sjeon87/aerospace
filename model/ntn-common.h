@@ -3,7 +3,9 @@
 #ifndef NTN_COMMON_H
 #define NTN_COMMON_H
 
+#include "ns3/mobility-model.h"
 #include "ns3/nstime.h"
+#include "ns3/ntn-export.h"
 #include "ns3/vector.h"
 
 #include <cstdint>
@@ -118,6 +120,12 @@ std::string ToString(NtnOrbitType type);
 std::string ToString(NtnPayloadType type);
 std::string ToString(NtnTerminalType type);
 std::string ToString(NtnCellType type);
+
+/**
+ * @brief Return ECEF coordinates [m] for any ns-3 MobilityModel (automatically calling
+ *        GetGeocentricPosition() on GeocentricConstantPositionMobilityModel subclasses).
+ */
+NTN_EXPORT Vector GetEcefPosition(Ptr<const MobilityModel> mob);
 
 std::ostream& operator<<(std::ostream& os, NtnOrbitType type);
 std::ostream& operator<<(std::ostream& os, NtnPayloadType type);
