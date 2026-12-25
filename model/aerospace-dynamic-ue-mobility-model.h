@@ -27,6 +27,8 @@ class AEROSPACE_EXPORT AerospaceDynamicUeMobilityModel : public GeocentricConsta
     AerospaceDynamicUeMobilityModel();
     ~AerospaceDynamicUeMobilityModel() override = default;
 
+    Ptr<MobilityModel> Copy() const override;
+
     /**
      * @brief Set starting geodetic coordinates (latitude [deg], longitude [deg], altitude [m]).
      */
@@ -53,7 +55,9 @@ class AEROSPACE_EXPORT AerospaceDynamicUeMobilityModel : public GeocentricConsta
     void DoSetPosition(const Vector& position) override;
     Vector DoGetVelocity() const override;
     Vector DoGetGeocentricPosition() const override;
+    void DoSetGeocentricPosition(const Vector& position) override;
     Vector DoGetGeographicPosition() const override;
+    void DoSetGeographicPosition(const Vector& latLonAlt) override;
 
     void ComputeCurrentState(Vector& posEcef, Vector& velEcef, Vector& geoDegM) const;
 

@@ -9,6 +9,7 @@
 #include "ns3/log.h"
 #include "ns3/simulator.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ns3
@@ -36,6 +37,22 @@ AerospaceDynamicUeMobilityModel::GetTypeId()
 }
 
 AerospaceDynamicUeMobilityModel::AerospaceDynamicUeMobilityModel() = default;
+
+Ptr<MobilityModel>
+AerospaceDynamicUeMobilityModel::Copy() const
+{
+    NS_LOG_FUNCTION(this);
+    Ptr<AerospaceDynamicUeMobilityModel> copy = CreateObject<AerospaceDynamicUeMobilityModel>();
+    copy->SetCoordinateTranslationReferencePoint(GetCoordinateTranslationReferencePoint());
+    copy->m_lat0Deg = m_lat0Deg;
+    copy->m_lon0Deg = m_lon0Deg;
+    copy->m_alt0M = m_alt0M;
+    copy->m_vEastMps = m_vEastMps;
+    copy->m_vNorthMps = m_vNorthMps;
+    copy->m_vUpMps = m_vUpMps;
+    copy->m_baseTime = m_baseTime;
+    return copy;
+}
 
 Vector
 AerospaceDynamicUeMobilityModel::GeodeticToEcefWgs84(double latDeg, double lonDeg, double altM)
@@ -108,7 +125,7 @@ AerospaceDynamicUeMobilityModel::ComputeCurrentState(Vector& posEcef,
     const double cosLat = std::max(1e-6, std::cos(lat0 + 0.5 * dLatRad));
     const double dLonRad = (m_vEastMps * dt) / ((Rn + alt) * cosLat);
 
-    const double latDeg = std::clamp(m_lat0Deg + dLatRad * RAD2DEG, -89.999, 89.999);
+    const double latDeg = std::clamp(m_lat0Deg + dLatRad * RAD2DEG, -90.0, 90.0);
     double lonDeg = m_lon0Deg + dLonRad * RAD2DEG;
     while (lonDeg > 180.0)
     {
@@ -143,12 +160,32 @@ AerospaceDynamicUeMobilityModel::DoGetGeocentricPosition() const
     return pos;
 }
 
+void
+AerospaceDynamicUeMobilityModel::DoSetGeocentricPosition(const Vector& position)
+{
+    NS_LOG_FUNCTION(this << position);
+    const Vector geo = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(position);
+    SetInitialGeographicPosition(geo.x, geo.y, std::max(0.0, geo.z));
+}
+
 Vector
 AerospaceDynamicUeMobilityModel::DoGetGeographicPosition() const
 {
     Vector pos, vel, geo;
     ComputeCurrentState(pos, vel, geo);
     return geo;
+}
+
+void
+AerospaceDynamicUeMobilityModel::DoSetGeographicPosition(const Vector& latLonAlt)
+{
+    NS_LOG_FUNCTION(this << latLonAlt);
+    NS_ASSERT_MSG((latLonAlt.x >= -90.0) && (latLonAlt.x <= 90.0),
+                  "Latitude must be between -90 deg and +90 deg");
+    NS_ASSERT_MSG(latLonAlt.z >= 0.0, "Altitude must be higher or equal than 0 meters");
+
+    const double lonDeg = std::remainder(latLonAlt.y, 360.0);
+    SetInitialGeographicPosition(latLonAlt.x, lonDeg, latLonAlt.z);
 }
 
 Vector
@@ -160,8 +197,7 @@ AerospaceDynamicUeMobilityModel::DoGetPosition() const
 void
 AerospaceDynamicUeMobilityModel::DoSetPosition(const Vector& position)
 {
-    Vector geo = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(position);
-    SetInitialGeographicPosition(geo.x, geo.y, geo.z);
+    DoSetGeocentricPosition(position);
 }
 
 Vector
