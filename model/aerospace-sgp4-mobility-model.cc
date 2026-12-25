@@ -34,6 +34,128 @@ constexpr double SEC_PER_MIN = 60.0;
 // XKE = 60 / sqrt(R_E^3 / GM) [rad/min]
 constexpr double XKE = 0.0743669161331734132;
 
+// Vallado / Spacetrack Report #3 SDP4 synchronous (1-day GEO) resonance constants
+constexpr double SDP4_SYNC_MIN_N = 0.0034906585;      ///< Min synchronous mean motion [rad/min]
+constexpr double SDP4_SYNC_MAX_N = 0.0052359877;      ///< Max synchronous mean motion [rad/min]
+constexpr double SDP4_Q22 = 1.7891679e-6;             ///< J22 tesseral harmonic coefficient
+constexpr double SDP4_Q31 = 2.1460748e-6;             ///< J31 tesseral harmonic coefficient
+constexpr double SDP4_Q33 = 2.2123015e-7;             ///< J33 tesseral harmonic coefficient
+constexpr double SDP4_FASX2 = 0.13130908;             ///< J31 resonance phase [rad]
+constexpr double SDP4_FASX4 = 2.8843198;              ///< J22 resonance phase [rad]
+constexpr double SDP4_FASX6 = 0.37448087;             ///< J33 resonance phase [rad]
+constexpr double SDP4_RPTIM = 4.37526908801129966e-3; ///< Earth rotation rate [rad/min]
+constexpr double SDP4_STEP_MIN = 720.0;               ///< Resonance integrator step [min]
+constexpr double SDP4_STEP2 = 259200.0;               ///< 0.5 * SDP4_STEP_MIN^2 [min^2]
+
+/**
+ * Check whether an unkozai mean motion lies in the SDP4 1-day synchronous resonance band.
+ *
+ * @param noUnkozai Kozai-recovered mean motion [rad/min].
+ * @return True if within the synchronous resonance band (0.8 to 1.2 rev/day).
+ */
+bool
+IsSynchronousResonance(double noUnkozai)
+{
+    return (noUnkozai > SDP4_SYNC_MIN_N) && (noUnkozai < SDP4_SYNC_MAX_N);
+}
+
+/**
+ * Tesseral harmonic resonance amplitudes for SDP4 1-day synchronous orbits.
+ */
+struct GeoResonanceCoeffs
+{
+    double del1{0.0}; ///< J31 synchronous resonance coefficient [rad/min^2]
+    double del2{0.0}; ///< J22 synchronous resonance coefficient [rad/min^2]
+    double del3{0.0}; ///< J33 synchronous resonance coefficient [rad/min^2]
+};
+
+/**
+ * Compute Vallado / Spacetrack Report #3 SDP4 synchronous (1-day) resonance coefficients.
+ *
+ * @param noUnkozai Kozai-recovered mean motion [rad/min].
+ * @param ecc Orbital eccentricity.
+ * @param cosio Cosine of orbital inclination.
+ * @param sinio Sine of orbital inclination.
+ * @return Scaled tesseral resonance coefficients (del1, del2, del3) [rad/min^2].
+ */
+GeoResonanceCoeffs
+ComputeGeoResonanceCoeffs(double noUnkozai, double ecc, double cosio, double sinio)
+{
+    const double aonv = std::pow(noUnkozai / XKE, 2.0 / 3.0);
+    const double emsq = ecc * ecc;
+    const double g200 = 1.0 + emsq * (-2.5 + 0.8125 * emsq);
+    const double g310 = 1.0 + 2.0 * emsq;
+    const double g300 = 1.0 + emsq * (-6.0 + 6.60937 * emsq);
+
+    const double onePlusCos = 1.0 + cosio;
+    const double f220 = 0.75 * onePlusCos * onePlusCos;
+    const double f311 = 0.9375 * sinio * sinio * (1.0 + 3.0 * cosio) - 0.75 * onePlusCos;
+    const double f330 = 1.875 * onePlusCos * onePlusCos * onePlusCos;
+
+    const double base = 3.0 * noUnkozai * noUnkozai * aonv * aonv;
+    GeoResonanceCoeffs coeffs;
+    coeffs.del2 = 2.0 * base * f220 * g200 * SDP4_Q22;
+    coeffs.del3 = 3.0 * base * f330 * g300 * SDP4_Q33 * aonv;
+    coeffs.del1 = base * f311 * g310 * SDP4_Q31 * aonv;
+    return coeffs;
+}
+
+/**
+ * Integrate the Vallado / Spacetrack Report #3 SDP4 synchronous resonance ODE (dspace)
+ * from epoch (t = 0) to @p tsince [min], supporting forward and backward propagation.
+ *
+ * @param tsince Minutes since epoch (positive forward, negative backward).
+ * @param noUnkozai Kozai-recovered mean motion at epoch [rad/min].
+ * @param xlamo Initial stroboscopic mean longitude at epoch [rad].
+ * @param xfact Combined secular longitude drift offset minus Earth rotation [rad/min].
+ * @param coeffs Synchronous tesseral resonance coefficients [rad/min^2].
+ * @return Pair of resonant (mean motion [rad/min], stroboscopic mean longitude [rad]).
+ */
+std::pair<double, double>
+IntegrateGeoResonance(double tsince,
+                      double noUnkozai,
+                      double xlamo,
+                      double xfact,
+                      const GeoResonanceCoeffs& coeffs)
+{
+    struct ResDerivs
+    {
+        double xndot;
+        double xldot;
+        double xnddt;
+    };
+
+    auto evalDerivs = [&](double xliVal, double xniVal) -> ResDerivs {
+        const double xndot = coeffs.del1 * std::sin(xliVal - SDP4_FASX2) +
+                             coeffs.del2 * std::sin(2.0 * (xliVal - SDP4_FASX4)) +
+                             coeffs.del3 * std::sin(3.0 * (xliVal - SDP4_FASX6));
+        const double xldot = xniVal + xfact;
+        const double xnddt = (coeffs.del1 * std::cos(xliVal - SDP4_FASX2) +
+                              2.0 * coeffs.del2 * std::cos(2.0 * (xliVal - SDP4_FASX4)) +
+                              3.0 * coeffs.del3 * std::cos(3.0 * (xliVal - SDP4_FASX6))) *
+                             xldot;
+        return {xndot, xldot, xnddt};
+    };
+
+    const double step = (tsince >= 0.0) ? SDP4_STEP_MIN : -SDP4_STEP_MIN;
+    const auto numSteps = static_cast<int64_t>(std::abs(tsince) / SDP4_STEP_MIN);
+
+    double xli = xlamo;
+    double xni = noUnkozai;
+    for (int64_t i = 0; i < numSteps; ++i)
+    {
+        const ResDerivs d = evalDerivs(xli, xni);
+        xli += d.xldot * step + d.xndot * SDP4_STEP2;
+        xni += d.xndot * step + d.xnddt * SDP4_STEP2;
+    }
+
+    const double ft = tsince - static_cast<double>(numSteps) * step;
+    const ResDerivs d = evalDerivs(xli, xni);
+    const double nm = xni + d.xndot * ft + 0.5 * d.xnddt * ft * ft;
+    const double xl = xli + d.xldot * ft + 0.5 * d.xndot * ft * ft;
+    return {nm, xl};
+}
+
 double
 WrapTwoPi(double x)
 {
@@ -315,17 +437,19 @@ AerospaceSgp4MobilityModel::InitializeSgp4()
         m_dsDomdt = 0.75 * kLuniSolar * (5.0 * m_cosio2 - 1.0) / rteosq;
         m_dsDmdt = 0.75 * kLuniSolar * rteosq * m_x3thm1;
 
-        // Geosynchronous (1-day) / half-synchronous (12-hr MEO GPS) tesseral J22 resonance check
-        const double revsPerDay = m_noUnkozai * MIN_PER_DAY / TWO_PI;
-        if (std::abs(revsPerDay - 1.0) < 0.08)
+        // Geosynchronous (1-day) tesseral resonance initialization (Vallado SDP4 dsinit)
+        if (IsSynchronousResonance(m_noUnkozai))
         {
-            // Synchronous GEO longitudinal J22 acceleration (tesseral harmonics)
             const double gmst0 = ComputeGmstRad(m_elem.epochJd);
             const double lam0 = WrapTwoPi(m_elem.raanRad + m_elem.argPerigeeRad +
                                           m_elem.meanAnomalyRad - gmst0);
-            constexpr double J22_COEFF = 1.7891679e-6; //!< Earth ellipticity resonance [rad/min^2]
+            const GeoResonanceCoeffs coeffs =
+                ComputeGeoResonanceCoeffs(m_noUnkozai, ecc, m_cosio, m_sinio);
             m_dsResPhase = lam0;
-            m_dsResAmp = J22_COEFF * std::sin(2.0 * (lam0 - 1.309));
+            m_dsResAmp = coeffs.del2;
+            m_dsDndt = coeffs.del1 * std::sin(lam0 - SDP4_FASX2) +
+                       coeffs.del2 * std::sin(2.0 * (lam0 - SDP4_FASX4)) +
+                       coeffs.del3 * std::sin(3.0 * (lam0 - SDP4_FASX6));
         }
     }
 
@@ -383,14 +507,29 @@ AerospaceSgp4MobilityModel::PropagateTemeKm(Time t) const
     if (m_isDeepSpace)
     {
         // Apply SDP4 luni-solar secular & GEO tesseral resonance corrections
-        mm += m_dsDmdt * tsince + 0.5 * m_dsResAmp * tsq;
+        mm += m_dsDmdt * tsince;
         argpm += m_dsDomdt * tsince;
         nodem += m_dsDnodt * tsince;
-        nm += m_dsResAmp * tsince;
         inclm += m_dsDidt * tsince;
         em += m_dsDedt * tsince;
+
+        if (IsSynchronousResonance(m_noUnkozai))
+        {
+            const GeoResonanceCoeffs coeffs =
+                ComputeGeoResonanceCoeffs(m_noUnkozai, m_elem.eccentricity, m_cosio, m_sinio);
+            const double xfact = (m_mdot - m_noUnkozai) + m_dsDmdt + m_argpdot + m_dsDomdt +
+                                 m_nodedot + m_dsDnodt - SDP4_RPTIM;
+            const auto [nmRes, xlRes] =
+                IntegrateGeoResonance(tsince, m_noUnkozai, m_dsResPhase, xfact, coeffs);
+            const double theta = ComputeGmstRad(m_elem.epochJd) + tsince * SDP4_RPTIM;
+            nm = nmRes;
+            mm = xlRes - argpm - nodem + theta;
+        }
     }
 
+    // Clamp mean motion and drag scale positive to prevent NaN in fractional std::pow
+    nm = std::max(nm, 1e-12);
+    tempa = std::max(tempa, 1e-6);
     const double am = std::pow(XKE / nm, 2.0 / 3.0) * tempa * tempa;
     nm = XKE / std::pow(am, 1.5);
     em = std::clamp(em - tempe, 1e-6, 0.999999);
@@ -433,8 +572,8 @@ AerospaceSgp4MobilityModel::PropagateTemeKm(Time t) const
     const double ecose = axnl * coseo1 + aynl * sineo1;
     const double esine = axnl * sineo1 - aynl * coseo1;
     const double el2 = axnl * axnl + aynl * aynl;
-    const double pl = am * (1.0 - el2);
-    const double rl = am * (1.0 - ecose);
+    const double pl = std::max(1e-12, am * (1.0 - el2));
+    const double rl = std::max(1e-12, am * (1.0 - ecose));
     const double rdotl = std::sqrt(am) * esine / rl;
     const double rvdotl = std::sqrt(pl) / rl;
     const double betal = std::sqrt(std::max(1e-12, 1.0 - el2));

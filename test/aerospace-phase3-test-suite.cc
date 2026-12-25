@@ -480,6 +480,374 @@ class AerospaceTwoHopAndVisibilityTestCase : public TestCase
     }
 };
 
+// -----------------------------------------------------------------------------
+// 6. GEO SDP4 J22 Tesseral Resonance Scaling, Sign, Velocity & NaN Regression
+// -----------------------------------------------------------------------------
+
+/**
+ * RAII guard ensuring Simulator::Destroy() runs even on early test failure.
+ */
+struct SimulatorDestroyGuard
+{
+    ~SimulatorDestroyGuard()
+    {
+        Simulator::Destroy();
+    }
+};
+
+/**
+ * Wrap an angle in degrees into [-180, 180).
+ *
+ * @param deg Angle in degrees.
+ * @return Wrapped angle in [-180, 180).
+ */
+double
+WrapDeg180(double deg)
+{
+    double r = std::fmod(deg + 180.0, 360.0);
+    if (r < 0.0)
+    {
+        r += 360.0;
+    }
+    return r - 180.0;
+}
+
+/**
+ * Check whether all three components of a Vector are finite.
+ *
+ * @param v Input 3D vector.
+ * @return True if x, y, and z are all finite.
+ */
+bool
+IsFiniteVector(const Vector& v)
+{
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+/**
+ * Create a circular near-equatorial GEO satellite initialized at a given East longitude.
+ *
+ * @param targetLonDeg Initial East sub-satellite longitude in degrees.
+ * @param epochJd Epoch Julian Date.
+ * @return Configured AerospaceSgp4MobilityModel instance.
+ */
+Ptr<AerospaceSgp4MobilityModel>
+CreateGeoAtLongitude(double targetLonDeg, double epochJd = 2460310.5)
+{
+    const double gmstDeg = AerospaceSgp4MobilityModel::ComputeGmstRad(epochJd) * 180.0 / M_PI;
+    double maDeg = std::fmod(targetLonDeg + gmstDeg, 360.0);
+    if (maDeg < 0.0)
+    {
+        maDeg += 360.0;
+    }
+    Ptr<AerospaceSgp4MobilityModel> sat = CreateObject<AerospaceSgp4MobilityModel>();
+    sat->SetCircularOrbit(35786.0, 0.05, 0.0, maDeg, epochJd);
+    return sat;
+}
+
+/**
+ * @ingroup aerospace-tests
+ * Verify GEO SDP4 J22 tesseral resonance scaling (~1.41e-11 rad/min^2, ~0.00168 deg/day^2 peak),
+ * restoring-force sign toward stable equatorial wells (75.1 deg E and 104.9 deg W),
+ * analytical vs finite-difference velocity consistency, 3GPP TS 38.331 EphemerisInfo-r17
+ * prediction accuracy, and multi-day forward/backward finite propagation without NaN divergence.
+ */
+class AerospaceSgp4GeoJ22ResonanceTestCase : public TestCase
+{
+  public:
+    AerospaceSgp4GeoJ22ResonanceTestCase()
+        : TestCase("GEO SDP4 J22 resonance scaling, sign, velocity consistency, and NaN stability")
+    {
+    }
+
+  private:
+    /**
+     * Check 6-hour station-keeping stability and 10-sidereal-day J22 acceleration magnitude/sign.
+     */
+    void RunJ22ScalingAndSignChecks()
+    {
+        struct GeoLonCase
+        {
+            double lonDeg;
+            double expectedSign; ///< +1 eastward (west of stable well), -1 westward (east)
+        };
+
+        // Stable minor-axis wells lie near 75.1 deg E and 255.1 deg E (104.9 deg W).
+        // Offsets of +/-45 deg from the stable wells experience peak |sin(2*(lam - lam_stable))|.
+        const GeoLonCase cases[] = {
+            {30.0, 1.0},
+            {120.0, -1.0},
+            {210.0, 1.0},
+            {300.0, -1.0},
+        };
+
+        const double dtSec = 5.0 * aerospace::SIDEREAL_DAY_SECONDS;
+        const double dtDays = dtSec / 86400.0;
+
+        for (const auto& c : cases)
+        {
+            Ptr<AerospaceSgp4MobilityModel> sat = CreateGeoAtLongitude(c.lonDeg);
+            NS_TEST_EXPECT_MSG_EQ(sat->IsDeepSpace(),
+                                  true,
+                                  "GEO orbit must activate SDP4 deep-space branch");
+
+            // 6-hour station-keeping stability (3GPP TR 38.821 Sec. 6.1.1)
+            auto [p0, v0] = sat->PropagateEcef(Seconds(0));
+            auto [p6, v6] = sat->PropagateEcef(Hours(6));
+            (void)v0;
+            NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(p0) && IsFiniteVector(p6) && IsFiniteVector(v6),
+                                  true,
+                                  "GEO ECEF state over 6 hours must be finite");
+            if (IsFiniteVector(p0) && IsFiniteVector(p6) && IsFiniteVector(v6))
+            {
+                Vector g0 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p0);
+                Vector g6 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p6);
+                NS_TEST_EXPECT_MSG_EQ_TOL(WrapDeg180(g0.y - c.lonDeg),
+                                          0.0,
+                                          0.5,
+                                          "Initial GEO sub-satellite longitude mismatch");
+                NS_TEST_EXPECT_MSG_EQ_TOL(g0.z,
+                                          35786000.0,
+                                          50000.0,
+                                          "Initial GEO altitude must be ~35,786 km");
+                NS_TEST_EXPECT_MSG_LT(std::abs(g6.z - g0.z),
+                                      20000.0,
+                                      "GEO 6-hour altitude drift must stay < 20 km");
+                NS_TEST_EXPECT_MSG_LT(std::abs(WrapDeg180(g6.y - g0.y)),
+                                      0.1,
+                                      "GEO 6-hour longitude drift must stay < 0.1 deg");
+                NS_TEST_EXPECT_MSG_LT(v6.GetLength(),
+                                      20.0,
+                                      "GEO ECEF relative speed at 6 hours must stay < 20 m/s");
+            }
+
+            // Second-difference longitudinal acceleration over 0, 5, 10 sidereal days cancels
+            // linear secular drift and isolates J22 resonance magnitude and restoring sign.
+            auto [p1, v1] = sat->PropagateEcef(Seconds(dtSec));
+            auto [p2, v2] = sat->PropagateEcef(Seconds(2.0 * dtSec));
+            (void)v1;
+            (void)v2;
+            NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(p1) && IsFiniteVector(p2),
+                                  true,
+                                  "GEO ECEF position at 5 and 10 sidereal days must be finite");
+            if (IsFiniteVector(p0) && IsFiniteVector(p1) && IsFiniteVector(p2))
+            {
+                Vector g0 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p0);
+                Vector g1 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p1);
+                Vector g2 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p2);
+                const double dLon01 = WrapDeg180(g1.y - g0.y);
+                const double dLon12 = WrapDeg180(g2.y - g1.y);
+                const double accDegPerDay2 = (dLon12 - dLon01) / (dtDays * dtDays);
+                const double signedAcc = c.expectedSign * accDegPerDay2;
+                NS_TEST_EXPECT_MSG_GT(
+                    signedAcc,
+                    0.0010,
+                    "GEO J22 acceleration must restore toward stable wells (> 0.0010 deg/day^2)");
+                NS_TEST_EXPECT_MSG_LT(
+                    signedAcc,
+                    0.0025,
+                    "GEO J22 acceleration must match scaled SDP4 (< 0.0025 deg/day^2)");
+
+                // Kepler's 3rd law: positive dn/dt shrinks radius, negative dn/dt grows radius.
+                const double dRadiusKm = (p2.GetLength() - p0.GetLength()) / 1000.0;
+                const double signedDrKm = -c.expectedSign * dRadiusKm;
+                NS_TEST_EXPECT_MSG_GT(
+                    signedDrKm,
+                    0.5,
+                    "GEO 10-day radius shift must follow Kepler 3rd law sign for J22 resonance");
+                NS_TEST_EXPECT_MSG_LT(
+                    signedDrKm,
+                    3.0,
+                    "GEO 10-day radius shift must match scaled J22 magnitude (~1.3 km)");
+            }
+        }
+
+        // Verify NORAD TLE ingestion at peak-resonance longitudes (30 deg E and 120 deg E)
+        const std::pair<std::string, std::string> geoTles[] = {
+            {"1 50030U 20001A   24001.50000000 -.00000100  00000-0  00000-0 0  9995",
+             "2 50030   0.0500   0.0000 0000100   0.0000 310.6455  1.00273791 10001"},
+            {"1 50120U 20001A   24001.50000000 -.00000100  00000-0  00000-0 0  9995",
+             "2 50120   0.0500   0.0000 0000100   0.0000  40.6455  1.00273791 10001"},
+        };
+
+        for (const auto& [line1, line2] : geoTles)
+        {
+            Ptr<AerospaceSgp4MobilityModel> tleSat = CreateObject<AerospaceSgp4MobilityModel>();
+            NS_TEST_EXPECT_MSG_EQ(tleSat->SetTle(line1, line2),
+                                  true,
+                                  "GEO TLE at peak J22 longitude must parse cleanly");
+            NS_TEST_EXPECT_MSG_EQ(tleSat->IsDeepSpace(),
+                                  true,
+                                  "GEO TLE must activate SDP4 deep-space branch");
+            auto [p0, v0] = tleSat->PropagateEcef(Seconds(0));
+            auto [p6, v6] = tleSat->PropagateEcef(Hours(6));
+            (void)v0;
+            NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(p0) && IsFiniteVector(p6) && IsFiniteVector(v6),
+                                  true,
+                                  "GEO TLE ECEF state over 6 hours must be finite");
+            if (IsFiniteVector(p0) && IsFiniteVector(p6) && IsFiniteVector(v6))
+            {
+                Vector g0 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p0);
+                Vector g6 = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(p6);
+                NS_TEST_EXPECT_MSG_LT(std::abs(g6.z - g0.z),
+                                      50000.0,
+                                      "GEO TLE 6-hour altitude drift must stay < 50 km");
+                NS_TEST_EXPECT_MSG_LT(std::abs(WrapDeg180(g6.y - g0.y)),
+                                      0.2,
+                                      "GEO TLE 6-hour longitude drift must stay < 0.2 deg");
+                NS_TEST_EXPECT_MSG_LT(v6.GetLength(),
+                                      20.0,
+                                      "GEO TLE ECEF speed at 6 hours must stay < 20 m/s");
+            }
+        }
+    }
+
+    /**
+     * Check analytical vs central finite-difference velocity in ECEF/TEME and
+     * 3GPP TS 38.331 EphemerisInfo-r17 / TS 38.213 Sec. 4.2 linear prediction accuracy.
+     */
+    void RunVelocityAndEphemerisChecks()
+    {
+        const double testLons[] = {30.0, 120.0};
+        const Time evalTimes[] = {Seconds(10.0), Hours(6)};
+
+        for (double lonDeg : testLons)
+        {
+            Ptr<AerospaceSgp4MobilityModel> sat = CreateGeoAtLongitude(lonDeg);
+            for (const Time& tEval : evalTimes)
+            {
+                // ECEF analytical velocity vs central finite difference (dt = 1 s)
+                auto [pMinus, unusedE1] = sat->PropagateEcef(tEval - Seconds(1.0));
+                auto [pMid, vMid] = sat->PropagateEcef(tEval);
+                auto [pPlus, unusedE2] = sat->PropagateEcef(tEval + Seconds(1.0));
+                (void)unusedE1;
+                (void)unusedE2;
+                NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(pMid) && IsFiniteVector(vMid),
+                                      true,
+                                      "GEO ECEF position and velocity must be finite");
+                if (IsFiniteVector(pMinus) && IsFiniteVector(pPlus) && IsFiniteVector(vMid))
+                {
+                    Vector vFd((pPlus.x - pMinus.x) / 2.0,
+                               (pPlus.y - pMinus.y) / 2.0,
+                               (pPlus.z - pMinus.z) / 2.0);
+                    NS_TEST_EXPECT_MSG_LT(
+                        CalculateDistance(vMid, vFd),
+                        1.0,
+                        "GEO ECEF analytical velocity must match finite difference within 1 m/s");
+                }
+
+                // TEME analytical velocity vs central finite difference (dt = 1 s)
+                auto [rMinus, unusedT1] = sat->PropagateTemeKm(tEval - Seconds(1.0));
+                auto [rMid, vTemeMid] = sat->PropagateTemeKm(tEval);
+                auto [rPlus, unusedT2] = sat->PropagateTemeKm(tEval + Seconds(1.0));
+                (void)unusedT1;
+                (void)unusedT2;
+                NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(rMid) && IsFiniteVector(vTemeMid),
+                                      true,
+                                      "GEO TEME position and velocity must be finite");
+                if (IsFiniteVector(rMinus) && IsFiniteVector(rPlus) && IsFiniteVector(vTemeMid))
+                {
+                    Vector vTemeFd((rPlus.x - rMinus.x) / 2.0,
+                                   (rPlus.y - rMinus.y) / 2.0,
+                                   (rPlus.z - rMinus.z) / 2.0);
+                    NS_TEST_EXPECT_MSG_LT(
+                        CalculateDistance(vTemeMid, vTemeFd) * 1000.0,
+                        1.0,
+                        "GEO TEME analytical velocity must match finite difference within 1 m/s");
+                }
+
+                // 3GPP TS 38.331 EphemerisInfo-r17 60 s linear prediction accuracy
+                const Time validity = Seconds(60.0);
+                aerospace::AerospaceEphemerisState eph =
+                    sat->GetEphemerisStateVector(tEval, validity);
+                Vector pPred = eph.PredictPosition(tEval + validity);
+                Vector pTrue = sat->PropagateEcef(tEval + validity).first;
+                NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(pPred) && IsFiniteVector(pTrue),
+                                      true,
+                                      "GEO ephemeris predicted/propagated states must be finite");
+                if (IsFiniteVector(pPred) && IsFiniteVector(pTrue))
+                {
+                    NS_TEST_EXPECT_MSG_LT(
+                        CalculateDistance(pPred, pTrue),
+                        50.0,
+                        "GEO 60 s EphemerisInfo-r17 linear prediction error must stay < 50 m");
+                }
+            }
+        }
+    }
+
+    /**
+     * Check multi-day forward and backward GEO propagation stays finite without nm <= 0 NaN
+     * divergence or radial orbital collapse.
+     */
+    void RunLongDurationFiniteChecks()
+    {
+        const double testLons[] = {30.0, 120.0};
+        const Time forwardTimes[] = {Hours(48), Days(10), Days(30)};
+
+        for (double lonDeg : testLons)
+        {
+            Ptr<AerospaceSgp4MobilityModel> sat = CreateGeoAtLongitude(lonDeg);
+            for (const Time& t : forwardTimes)
+            {
+                auto [rTeme, vTeme] = sat->PropagateTemeKm(t);
+                auto [pEcef, vEcef] = sat->PropagateEcef(t);
+                NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(rTeme) && IsFiniteVector(vTeme),
+                                      true,
+                                      "Forward GEO TEME state must remain finite (no NaN)");
+                NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(pEcef) && IsFiniteVector(vEcef),
+                                      true,
+                                      "Forward GEO ECEF state must remain finite (no NaN)");
+                if (IsFiniteVector(pEcef))
+                {
+                    NS_TEST_EXPECT_MSG_EQ_TOL(
+                        pEcef.GetLength(),
+                        42164000.0,
+                        500000.0,
+                        "Forward GEO geocentric radius must remain within GEO band");
+                    Vector geo = AerospaceSgp4MobilityModel::EcefToGeodeticWgs84(pEcef);
+                    NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(geo),
+                                          true,
+                                          "Forward GEO WGS84 geodetic coordinates must be finite");
+                    NS_TEST_EXPECT_MSG_EQ_TOL(
+                        geo.z,
+                        35786000.0,
+                        500000.0,
+                        "Forward GEO altitude must remain near 35,786 km over 30 days");
+                }
+            }
+
+            // Backward propagation (-48 h via EpochOffset) tests opposite-sign tsince divergence
+            Ptr<AerospaceSgp4MobilityModel> satBack = CreateGeoAtLongitude(lonDeg);
+            satBack->SetEpochOffset(Hours(-48.0));
+            auto [rBack, vBackTeme] = satBack->PropagateTemeKm(Seconds(0));
+            auto [pBack, vBackEcef] = satBack->PropagateEcef(Seconds(0));
+            NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(rBack) && IsFiniteVector(vBackTeme),
+                                  true,
+                                  "Backward GEO TEME state at -48 h must remain finite");
+            NS_TEST_EXPECT_MSG_EQ(IsFiniteVector(pBack) && IsFiniteVector(vBackEcef),
+                                  true,
+                                  "Backward GEO ECEF state at -48 h must remain finite");
+            if (IsFiniteVector(pBack))
+            {
+                NS_TEST_EXPECT_MSG_EQ_TOL(
+                    pBack.GetLength(),
+                    42164000.0,
+                    500000.0,
+                    "Backward GEO geocentric radius at -48 h must remain within GEO band");
+            }
+        }
+    }
+
+    void DoRun() override
+    {
+        SimulatorDestroyGuard guard;
+        RunJ22ScalingAndSignChecks();
+        RunVelocityAndEphemerisChecks();
+        RunLongDurationFiniteChecks();
+    }
+};
+
 class AerospacePhase3TestSuite : public TestSuite
 {
   public:
@@ -491,6 +859,7 @@ class AerospacePhase3TestSuite : public TestSuite
         AddTestCase(new AerospaceAttitudeAndCircularPolTestCase(), Duration::QUICK);
         AddTestCase(new AerospacePropagationAndMarkovTestCase(), Duration::QUICK);
         AddTestCase(new AerospaceTwoHopAndVisibilityTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceSgp4GeoJ22ResonanceTestCase(), Duration::QUICK);
     }
 };
 
