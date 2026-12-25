@@ -848,6 +848,384 @@ class AerospaceSgp4GeoJ22ResonanceTestCase : public TestCase
     }
 };
 
+// -----------------------------------------------------------------------------
+// 7. ITU-R P.838-3 k(f)/alpha(f) and ITU-R P.618-13 v_0.01 Rain Attenuation
+// -----------------------------------------------------------------------------
+
+/**
+ * @ingroup aerospace-tests
+ * Verify ITU-R P.838-3 Table 5 circular-polarization specific attenuation k(f)/alpha(f)
+ * and ITU-R P.618-13 Sec. 2.2.1.1 slant-path rain attenuation including horizontal reduction
+ * factor r_0.01, Step 7 zeta-vs-elevation path length L_R selection, vertical adjustment
+ * factor v_0.01, continuity across band boundaries, and end-to-end propagation loss integration
+ * (3GPP TR 38.811 Sec. 6.6.5).
+ */
+class AerospaceP618RainAttenuationTestCase : public TestCase
+{
+  public:
+    AerospaceP618RainAttenuationTestCase()
+        : TestCase("ITU-R P.838-3 k and alpha fit and ITU-R P.618-13 v_0.01 rain attenuation")
+    {
+    }
+
+  private:
+    /**
+     * Verify ITU-R P.838-3 + P.618-13 slant-path rain attenuation across S, C, X, Ku, Ka, Q,
+     * and V bands (el = 30 deg, R = 25 mm/h, h_R = 4.0 km) and continuity at 10 and 35 GHz.
+     */
+    void RunBandSweepAndContinuityChecks()
+    {
+        struct BandReference
+        {
+            double freqGHz; ///< Carrier frequency [GHz]
+            double refDb;   ///< ITU-R P.838-3 + P.618-13 Sec. 2.2.1.1 reference A_0.01 [dB]
+            double tolDb;   ///< Verification tolerance [dB]
+        };
+
+        // 3GPP TR 38.811 Sec. 6.6.5: rain attenuation below 6 GHz (S-band) is negligible.
+        const double sBand =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(2.0, 30.0, 25.0, 4.0);
+        NS_TEST_EXPECT_MSG_EQ(std::isfinite(sBand), true, "2 GHz rain loss must be finite");
+        NS_TEST_EXPECT_MSG_GT(sBand, 0.005, "2 GHz 25 mm/h rain loss must be positive");
+        NS_TEST_EXPECT_MSG_LT(sBand,
+                              0.05,
+                              "2 GHz S-band rain loss must remain negligible (< 0.05 dB)");
+
+        // Reference values computed from ITU-R P.838-3 Table 5 circular polarization and
+        // ITU-R P.618-13 Sec. 2.2.1.1 Steps 1-9 (el = 30 deg, R_0.01 = 25 mm/h, h_R = 4.0 km,
+        // mid-latitude |phi| >= 36 deg => chi = 0).
+        const BandReference refs[] = {
+            {6.0, 0.639, 0.08},
+            {10.0, 3.878, 0.15},
+            {12.0, 6.095, 0.20},
+            {20.0, 16.648, 0.35},
+            {28.0, 29.244, 0.50},
+            {30.0, 32.542, 0.50},
+            {40.0, 48.573, 0.75},
+            {50.0, 62.654, 1.00},
+        };
+
+        for (const auto& c : refs)
+        {
+            const double lossDb =
+                AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(c.freqGHz,
+                                                                                  30.0,
+                                                                                  25.0,
+                                                                                  4.0);
+            NS_TEST_EXPECT_MSG_EQ(std::isfinite(lossDb),
+                                  true,
+                                  "ITU-R P.618 rain attenuation must be finite");
+            NS_TEST_EXPECT_MSG_EQ_TOL(
+                lossDb,
+                c.refDb,
+                c.tolDb,
+                "ITU-R P.618 rain loss at 30 deg, 25 mm/h must match P.838-3 + P.618-13");
+        }
+
+        // Continuity across legacy piecewise breakpoints at 10 GHz and 35 GHz
+        const double a9p9 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(9.9, 30.0, 25.0, 4.0);
+        const double a10p0 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(10.0,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double a10p1 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(10.1,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        NS_TEST_EXPECT_MSG_GT(a10p0, a9p9, "Rain attenuation must increase smoothly across 10 GHz");
+        NS_TEST_EXPECT_MSG_GT(a10p1, a10p0, "Rain attenuation must increase above 10 GHz");
+        NS_TEST_EXPECT_MSG_LT(a10p0 - a9p9,
+                              0.25,
+                              "No discontinuity jump allowed between 9.9 and 10.0 GHz");
+
+        const double a34p9 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(34.9,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double a35p0 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(35.0,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double a35p1 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(35.1,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        NS_TEST_EXPECT_MSG_GT(a35p0, a34p9, "Rain attenuation must increase across 35 GHz");
+        NS_TEST_EXPECT_MSG_GT(a35p1, a35p0, "Rain attenuation must increase above 35 GHz");
+        NS_TEST_EXPECT_MSG_LT(std::abs((a35p1 - a35p0) - (a35p0 - a34p9)),
+                              0.05,
+                              "Rain attenuation slope must remain smooth across 35 GHz");
+    }
+
+    /**
+     * Verify zenith (el = 90 deg) rain attenuation across R = 1, 25, and 50 mm/h.
+     * At zenith, L_G = 0, r_0.01 = 1, and L_R = h_R = 4.0 km, which guards against 0/0 NaN
+     * at cos(90 deg) = 0 and directly isolates ITU-R P.838-3 k(f) (at R = 1), alpha(f)
+     * (via R = 50 / R = 1 scaling), and ITU-R P.618-13 vertical adjustment factor v_0.01.
+     */
+    void RunZenithAndRainRateScalingChecks()
+    {
+        struct ZenithReference
+        {
+            double freqGHz;      ///< Carrier frequency [GHz]
+            double rainRateMmHr; ///< Rainfall rate R_0.01 [mm/h]
+            double refDb;        ///< ITU-R P.618-13 reference A_0.01 at el = 90 deg [dB]
+            double tolDb;        ///< Verification tolerance [dB]
+        };
+
+        const ZenithReference zenithRefs[] = {
+            {20.0, 1.0, 0.628, 0.03},
+            {20.0, 25.0, 12.586, 0.30},
+            {20.0, 50.0, 22.570, 0.50},
+            {30.0, 1.0, 1.609, 0.05},
+            {30.0, 25.0, 26.885, 0.50},
+            {40.0, 25.0, 41.895, 0.70},
+            {50.0, 1.0, 4.586, 0.12},
+            {50.0, 25.0, 54.781, 0.90},
+            {50.0, 50.0, 91.835, 1.50},
+        };
+
+        for (const auto& c : zenithRefs)
+        {
+            const double lossDb =
+                AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(c.freqGHz,
+                                                                                  90.0,
+                                                                                  c.rainRateMmHr,
+                                                                                  4.0);
+            NS_TEST_EXPECT_MSG_EQ(std::isfinite(lossDb),
+                                  true,
+                                  "Zenith (90 deg) P.618 rain loss must be finite (no 0/0 NaN)");
+            NS_TEST_EXPECT_MSG_EQ_TOL(
+                lossDb,
+                c.refDb,
+                c.tolDb,
+                "Zenith P.618 rain loss must include exact P.838-3 k/alpha and P.618-13 v_0.01");
+        }
+
+        // At 50 GHz zenith, alpha ~ 0.798 gives A(50 mm/h) / A(1 mm/h) ~ 20.02
+        // (legacy alpha = 0.94 yields ~34.9-39.5).
+        const double a50R1 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(50.0, 90.0, 1.0, 4.0);
+        const double a50R50 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(50.0,
+                                                                              90.0,
+                                                                              50.0,
+                                                                              4.0);
+        if (std::isfinite(a50R1) && std::isfinite(a50R50) && a50R1 > 0.0)
+        {
+            const double ratio = a50R50 / a50R1;
+            NS_TEST_EXPECT_MSG_GT(ratio,
+                                  19.0,
+                                  "50 GHz R=50/R=1 ratio must match ITU-R P.838-3 alpha (~0.80)");
+            NS_TEST_EXPECT_MSG_LT(ratio,
+                                  21.2,
+                                  "50 GHz R=50/R=1 ratio must not reflect overestimated alpha");
+        }
+    }
+
+    /**
+     * Verify clear-sky zeroing, Step 7 zeta <= elevation path capping when r_0.01 > 1,
+     * absence of non-standard 0.25 floor clamping on r_0.01, elevation sweep, and rain-height
+     * scaling.
+     */
+    void RunPathGeometryAndStep7BranchChecks()
+    {
+        // Clear sky and negative rain rate boundary
+        NS_TEST_EXPECT_MSG_EQ(
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0, 30.0, 0.0, 4.0),
+            0.0,
+            "Zero rain rate must produce 0 dB rain loss");
+        NS_TEST_EXPECT_MSG_EQ(
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              30.0,
+                                                                              -5.0,
+                                                                              4.0),
+            0.0,
+            "Negative rain rate must produce 0 dB rain loss");
+
+        // Light rain where r_0.01 > 1.0 so Step 7 zeta <= elevation caps L_R at L_s = h_R/sin(el)
+        const double lightEl60 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(20.0, 60.0, 5.0, 4.0);
+        NS_TEST_EXPECT_MSG_EQ_TOL(
+            lightEl60,
+            3.248,
+            0.10,
+            "Light rain (r_0.01 > 1) at 20 GHz, 60 deg must apply zeta <= el cap and v_0.01");
+
+        const double lightEl30 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(20.0, 30.0, 5.0, 4.0);
+        NS_TEST_EXPECT_MSG_EQ_TOL(
+            lightEl30,
+            4.910,
+            0.15,
+            "Light rain (r_0.01 > 1) at 20 GHz, 30 deg must apply zeta <= el cap and v_0.01");
+
+        // Heavy rain at low elevation where ITU-R P.618-13 r_0.01 ~ 0.200 < 0.25:
+        // must not clamp r_0.01 to an artificial 0.25 floor (which would yield >= 232 dB).
+        const double heavyLowEl =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              6.0,
+                                                                              150.0,
+                                                                              4.0);
+        NS_TEST_EXPECT_MSG_EQ(std::isfinite(heavyLowEl),
+                              true,
+                              "Low-elevation heavy rain attenuation must be finite");
+        NS_TEST_EXPECT_MSG_GT(heavyLowEl,
+                              180.0,
+                              "30 GHz, 6 deg, 150 mm/h attenuation must exceed 180 dB");
+        NS_TEST_EXPECT_MSG_LT(
+            heavyLowEl,
+            222.0,
+            "30 GHz, 6 deg, 150 mm/h must not clamp r_0.01 at non-standard 0.25 floor");
+
+        // Elevation sweep at 30 GHz, R = 25 mm/h, h_R = 4.0 km
+        const double el20 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              20.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double el30 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double el45 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              45.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double el60 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              60.0,
+                                                                              25.0,
+                                                                              4.0);
+        const double el90 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              90.0,
+                                                                              25.0,
+                                                                              4.0);
+        NS_TEST_EXPECT_MSG_EQ_TOL(el20, 39.198, 0.80, "30 GHz 20 deg P.618 attenuation mismatch");
+        NS_TEST_EXPECT_MSG_EQ_TOL(el45, 28.425, 0.50, "30 GHz 45 deg P.618 attenuation mismatch");
+        NS_TEST_EXPECT_MSG_EQ_TOL(el60, 27.434, 0.50, "30 GHz 60 deg P.618 attenuation mismatch");
+        NS_TEST_EXPECT_MSG_GT(el20, el30, "Rain attenuation must decrease from 20 deg to 30 deg");
+        NS_TEST_EXPECT_MSG_GT(el30, el45, "Rain attenuation must decrease from 30 deg to 45 deg");
+        NS_TEST_EXPECT_MSG_GT(el45, el60, "Rain attenuation must decrease from 45 deg to 60 deg");
+        NS_TEST_EXPECT_MSG_GT(el60, el90, "Rain attenuation must decrease from 60 deg to 90 deg");
+
+        // Rain height h_R scaling at 30 GHz, 30 deg, 25 mm/h
+        const double hr3 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              3.0);
+        const double hr5 =
+            AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(30.0,
+                                                                              30.0,
+                                                                              25.0,
+                                                                              5.0);
+        NS_TEST_EXPECT_MSG_EQ_TOL(hr3, 26.825, 0.45, "30 GHz h_R = 3 km P.618 loss mismatch");
+        NS_TEST_EXPECT_MSG_EQ_TOL(hr5, 37.645, 0.60, "30 GHz h_R = 5 km P.618 loss mismatch");
+    }
+
+    /**
+     * Verify end-to-end AerospaceImpairmentPropagationLossModel::ComputeTotalImpairmentDb() and
+     * CalcRxPower() with a mid-latitude ground terminal (40 deg N, h_s = 0 km -> chi = 0) at
+     * exact 30 deg and 90 deg elevation angles.
+     */
+    void RunEndToEndPropagationLossChecks()
+    {
+        Ptr<GeocentricConstantPositionMobilityModel> ueMob =
+            CreateObject<GeocentricConstantPositionMobilityModel>();
+        ueMob->SetGeographicPosition(Vector(40.0, 0.0, 0.0));
+        const Vector uePos = ueMob->GetGeocentricPosition();
+        const double ueNorm = uePos.GetLength();
+        const Vector up(uePos.x / ueNorm, uePos.y / ueNorm, uePos.z / ueNorm);
+        const Vector east(0.0, 1.0, 0.0);
+
+        // Place satellite along exact 30 deg elevation slant vector (1000 km slant range)
+        const double el30Rad = 30.0 * (M_PI / 180.0);
+        const double sinEl30 = std::sin(el30Rad);
+        const double cosEl30 = std::cos(el30Rad);
+        const double slantM = 1000000.0;
+        const Vector sat30Pos(uePos.x + slantM * (sinEl30 * up.x + cosEl30 * east.x),
+                              uePos.y + slantM * (sinEl30 * up.y + cosEl30 * east.y),
+                              uePos.z + slantM * (sinEl30 * up.z + cosEl30 * east.z));
+        Ptr<GeocentricConstantPositionMobilityModel> sat30Mob =
+            CreateObject<GeocentricConstantPositionMobilityModel>();
+        sat30Mob->SetGeocentricPosition(sat30Pos);
+
+        const double measuredEl30 =
+            AerospaceSatelliteAttitude::ComputeElevationAngleDeg(uePos,
+                                                                 sat30Mob->GetGeocentricPosition());
+        NS_TEST_EXPECT_MSG_EQ_TOL(measuredEl30,
+                                  30.0,
+                                  1e-3,
+                                  "Test geometry must produce exact 30 deg elevation");
+
+        Ptr<AerospaceImpairmentPropagationLossModel> lossModel =
+            CreateObject<AerospaceImpairmentPropagationLossModel>();
+        lossModel->SetAttribute(
+            "BuildingType",
+            EnumValue(AerospaceImpairmentPropagationLossModel::OUTDOOR));
+        lossModel->SetAttribute("RainRateMmHr", DoubleValue(25.0));
+        lossModel->SetAttribute("RainHeightKm", DoubleValue(4.0));
+        lossModel->SetAttribute("CloudLwcKgM2", DoubleValue(0.0));
+        lossModel->SetAttribute("EnableFaradayRotation", BooleanValue(false));
+        lossModel->SetAttribute("EnableScintillation", BooleanValue(false));
+
+        // 20 GHz Ka-band downlink at 30 deg elevation
+        lossModel->SetAttribute("Frequency", DoubleValue(20.0e9));
+        const double imp20 = lossModel->ComputeTotalImpairmentDb(sat30Mob, ueMob);
+        const double rx20 = lossModel->CalcRxPower(40.0, sat30Mob, ueMob);
+        NS_TEST_EXPECT_MSG_EQ_TOL(imp20,
+                                  16.648,
+                                  0.35,
+                                  "End-to-end 20 GHz 30 deg rain impairment must match P.618-13");
+        NS_TEST_EXPECT_MSG_EQ_TOL(rx20,
+                                  40.0 - imp20,
+                                  1e-6,
+                                  "CalcRxPower must subtract ComputeTotalImpairmentDb");
+
+        // 40 GHz Q-band feeder link at 30 deg elevation
+        lossModel->SetAttribute("Frequency", DoubleValue(40.0e9));
+        const double imp40 = lossModel->ComputeTotalImpairmentDb(sat30Mob, ueMob);
+        NS_TEST_EXPECT_MSG_EQ_TOL(imp40,
+                                  48.573,
+                                  0.75,
+                                  "End-to-end 40 GHz 30 deg rain impairment must match P.618-13");
+
+        // 30 GHz Ka-band uplink at exact zenith (90 deg elevation)
+        const Vector sat90Pos(uePos.x + 600000.0 * up.x,
+                              uePos.y + 600000.0 * up.y,
+                              uePos.z + 600000.0 * up.z);
+        Ptr<GeocentricConstantPositionMobilityModel> sat90Mob =
+            CreateObject<GeocentricConstantPositionMobilityModel>();
+        sat90Mob->SetGeocentricPosition(sat90Pos);
+
+        lossModel->SetAttribute("Frequency", DoubleValue(30.0e9));
+        const double imp30Zenith = lossModel->ComputeTotalImpairmentDb(sat90Mob, ueMob);
+        NS_TEST_EXPECT_MSG_EQ_TOL(imp30Zenith,
+                                  26.885,
+                                  0.50,
+                                  "End-to-end 30 GHz zenith rain impairment must match P.618-13");
+    }
+
+    void DoRun() override
+    {
+        SimulatorDestroyGuard guard;
+        RunBandSweepAndContinuityChecks();
+        RunZenithAndRainRateScalingChecks();
+        RunPathGeometryAndStep7BranchChecks();
+        RunEndToEndPropagationLossChecks();
+    }
+};
+
 class AerospacePhase3TestSuite : public TestSuite
 {
   public:
@@ -860,6 +1238,7 @@ class AerospacePhase3TestSuite : public TestSuite
         AddTestCase(new AerospacePropagationAndMarkovTestCase(), Duration::QUICK);
         AddTestCase(new AerospaceTwoHopAndVisibilityTestCase(), Duration::QUICK);
         AddTestCase(new AerospaceSgp4GeoJ22ResonanceTestCase(), Duration::QUICK);
+        AddTestCase(new AerospaceP618RainAttenuationTestCase(), Duration::QUICK);
     }
 };
 

@@ -8,19 +8,210 @@
 #include "ns3/boolean.h"
 #include "ns3/double.h"
 #include "ns3/enum.h"
+#include "ns3/geocentric-constant-position-mobility-model.h"
 #include "ns3/log.h"
 #include "ns3/mobility-model.h"
 #include "ns3/node.h"
 #include "ns3/simulator.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <utility>
 
 namespace ns3
 {
 
 NS_LOG_COMPONENT_DEFINE("AerospaceImpairmentPropagationLossModel");
 NS_OBJECT_ENSURE_REGISTERED(AerospaceImpairmentPropagationLossModel);
+
+namespace
+{
+
+/**
+ * Single Gaussian term (a_j, b_j, c_j) for ITU-R P.838-3 Tables 1-4 curve fits.
+ */
+struct ItuP838GaussianTerm
+{
+    double a; ///< Amplitude coefficient a_j
+    double b; ///< Center log10(f) offset b_j
+    double c; ///< Width scale c_j
+};
+
+// ITU-R P.838-3 Table 1: Coefficients for k_H (1 to 1000 GHz)
+constexpr std::array<ItuP838GaussianTerm, 4> ITU_P838_KH_TERMS = {{
+    {-5.33980, -0.10008, 1.13098},
+    {-0.35351, 1.26970, 0.45400},
+    {-0.23789, 0.86036, 0.15354},
+    {-0.94158, 0.64552, 0.16817},
+}};
+constexpr double ITU_P838_KH_M = -0.18961; ///< Table 1 slope m_k for k_H
+constexpr double ITU_P838_KH_C = 0.71147;  ///< Table 1 offset c_k for k_H
+
+// ITU-R P.838-3 Table 2: Coefficients for k_V (1 to 1000 GHz)
+constexpr std::array<ItuP838GaussianTerm, 4> ITU_P838_KV_TERMS = {{
+    {-3.80595, 0.56934, 0.81061},
+    {-3.44965, -0.22911, 0.51059},
+    {-0.39902, 0.73042, 0.11899},
+    {0.50167, 1.07319, 0.27195},
+}};
+constexpr double ITU_P838_KV_M = -0.16398; ///< Table 2 slope m_k for k_V
+constexpr double ITU_P838_KV_C = 0.63297;  ///< Table 2 offset c_k for k_V
+
+// ITU-R P.838-3 Table 3: Coefficients for alpha_H (1 to 1000 GHz)
+constexpr std::array<ItuP838GaussianTerm, 5> ITU_P838_AH_TERMS = {{
+    {-0.14318, 1.82442, -0.55187},
+    {0.29591, 0.77564, 0.19822},
+    {0.32177, 0.63773, 0.13164},
+    {-5.37610, -0.96230, 1.47828},
+    {16.1721, -3.29980, 3.43990},
+}};
+constexpr double ITU_P838_AH_M = 0.67849;  ///< Table 3 slope m_alpha for alpha_H
+constexpr double ITU_P838_AH_C = -1.95537; ///< Table 3 offset c_alpha for alpha_H
+
+// ITU-R P.838-3 Table 4: Coefficients for alpha_V (1 to 1000 GHz)
+constexpr std::array<ItuP838GaussianTerm, 5> ITU_P838_AV_TERMS = {{
+    {-0.07771, 2.33840, -0.76284},
+    {0.56727, 0.95545, 0.54039},
+    {-0.20238, 1.14520, 0.26809},
+    {-48.2991, 0.791669, 0.116226},
+    {48.5833, 0.791459, 0.116479},
+}};
+constexpr double ITU_P838_AV_M = -0.053739; ///< Table 4 slope m_alpha for alpha_V
+constexpr double ITU_P838_AV_C = 0.83433;   ///< Table 4 offset c_alpha for alpha_V
+
+/**
+ * Evaluate an ITU-R P.838-3 Gaussian-plus-linear curve fit (Eq. 2 or Eq. 3).
+ *
+ * @tparam N Number of Gaussian terms (4 for k, 5 for alpha).
+ * @param log10Freq Base-10 logarithm of carrier frequency in GHz.
+ * @param terms Gaussian term coefficients from ITU-R P.838-3 Tables 1-4.
+ * @param m Linear slope coefficient (m_k or m_alpha).
+ * @param c Constant offset coefficient (c_k or c_alpha).
+ * @return Evaluated curve value (log10(k) or alpha).
+ */
+template <std::size_t N>
+double
+EvaluateItuP838Curve(double log10Freq,
+                     const std::array<ItuP838GaussianTerm, N>& terms,
+                     double m,
+                     double c)
+{
+    double sum = m * log10Freq + c;
+    for (const auto& term : terms)
+    {
+        const double z = (log10Freq - term.b) / term.c;
+        sum += term.a * std::exp(-z * z);
+    }
+    return sum;
+}
+
+/**
+ * Compute ITU-R P.838-3 circular-polarization specific rain attenuation coefficients (k, alpha).
+ *
+ * Evaluates ITU-R P.838-3 Eqs. (2)-(5) with Tables 1-4 for circular polarization (tau = 45 deg,
+ * cos(2 * tau) = 0): k = (k_H + k_V) / 2 and alpha = (k_H * alpha_H + k_V * alpha_V) / (2 * k).
+ *
+ * @param freqGHz Carrier frequency [GHz] (clamped to [1, 1000] GHz).
+ * @return Pair of (k, alpha) for gamma_R = k * R^alpha [dB/km].
+ */
+std::pair<double, double>
+ComputeItuP838CircularPolCoeffs(double freqGHz)
+{
+    const double f = std::clamp(freqGHz, 1.0, 1000.0);
+    const double log10f = std::log10(f);
+
+    const double kH = std::pow(
+        10.0,
+        EvaluateItuP838Curve(log10f, ITU_P838_KH_TERMS, ITU_P838_KH_M, ITU_P838_KH_C));
+    const double kV = std::pow(
+        10.0,
+        EvaluateItuP838Curve(log10f, ITU_P838_KV_TERMS, ITU_P838_KV_M, ITU_P838_KV_C));
+    const double alphaH =
+        EvaluateItuP838Curve(log10f, ITU_P838_AH_TERMS, ITU_P838_AH_M, ITU_P838_AH_C);
+    const double alphaV =
+        EvaluateItuP838Curve(log10f, ITU_P838_AV_TERMS, ITU_P838_AV_M, ITU_P838_AV_C);
+
+    const double k = 0.5 * (kH + kV);
+    const double alpha = (kH * alphaH + kV * alphaV) / (2.0 * k);
+    return {k, alpha};
+}
+
+/**
+ * Compute ITU-R P.618-13 Sec. 2.2.1.1 (Steps 1-9) slant-path rain attenuation A_0.01 [dB].
+ *
+ * @param freqGHz Carrier frequency [GHz] (clamped to ITU-R P.838-3 range [1, 1000] GHz).
+ * @param elevDeg Path elevation angle theta [deg] (clamped to [0, 90] deg).
+ * @param rainRateMmHr Point rainfall rate R_0.01 [mm/h].
+ * @param rainHeightKm 0 C isotherm rain height h_R [km].
+ * @param stationHeightKm Earth station height above mean sea level h_s [km].
+ * @param absLatDeg Absolute latitude |phi| of the earth station [deg].
+ * @return Slant-path rain attenuation A_0.01 [dB].
+ */
+double
+ComputeItuP618RainLossInternal(double freqGHz,
+                               double elevDeg,
+                               double rainRateMmHr,
+                               double rainHeightKm,
+                               double stationHeightKm,
+                               double absLatDeg)
+{
+    if (rainRateMmHr <= 0.0)
+    {
+        return 0.0;
+    }
+    const double dhKm = rainHeightKm - stationHeightKm;
+    if (dhKm <= 0.0)
+    {
+        return 0.0;
+    }
+
+    const double f = std::clamp(freqGHz, 1.0, 1000.0);
+    const double elDeg = std::clamp(elevDeg, 0.0, 90.0);
+    const double elRad = elDeg * (M_PI / 180.0);
+    const double sinEl = std::sin(elRad);
+    // Avoid IEEE-754 nonzero cos(pi / 2) residual at exact zenith (90 deg)
+    const double cosEl = (elDeg >= 90.0) ? 0.0 : std::cos(elRad);
+
+    // Step 2: Slant-path length L_s below the rain height [km]
+    constexpr double EFFECTIVE_EARTH_RADIUS_KM = 8500.0;
+    const double lsKm =
+        (elDeg >= 5.0)
+            ? (dhKm / sinEl)
+            : (2.0 * dhKm /
+               (std::sqrt(sinEl * sinEl + 2.0 * dhKm / EFFECTIVE_EARTH_RADIUS_KM) + sinEl));
+
+    // Step 3: Horizontal projection L_G of the slant-path length [km]
+    const double lgKm = lsKm * cosEl;
+
+    // Step 5: Specific attenuation gamma_R = k * R^alpha [dB/km] (ITU-R P.838-3 circular pol)
+    const auto [k, alpha] = ComputeItuP838CircularPolCoeffs(f);
+    const double gammaR = k * std::pow(rainRateMmHr, alpha);
+
+    // Step 6: Horizontal reduction factor r_0.01
+    const double r001 =
+        1.0 / (1.0 + 0.78 * std::sqrt(lgKm * gammaR / f) - 0.38 * (1.0 - std::exp(-2.0 * lgKm)));
+
+    // Step 7: Vertical adjustment factor v_0.01
+    // atan2 avoids 0/0 at zenith (L_G = 0 -> zeta = 90 deg <= theta -> L_R = h_R - h_s).
+    const double zetaDeg = std::atan2(dhKm, lgKm * r001) * (180.0 / M_PI);
+    // When zeta > theta, L_G * r_0.01 / cos(theta) = L_s * r_0.01 without cos(theta) -> 0 division.
+    const double lrKm = (zetaDeg > elDeg) ? (lsKm * r001) : ((sinEl > 0.0) ? (dhKm / sinEl) : lsKm);
+
+    const double chiDeg = (absLatDeg < 36.0) ? (36.0 - absLatDeg) : 0.0;
+    const double v001 =
+        1.0 / (1.0 + std::sqrt(sinEl) *
+                         (31.0 * (1.0 - std::exp(-elDeg / (1.0 + chiDeg))) *
+                              std::sqrt(lrKm * gammaR) / (f * f) -
+                          0.45));
+
+    // Steps 8-9: Effective path length L_E [km] and predicted attenuation A_0.01 [dB]
+    const double leKm = lrKm * v001;
+    return std::max(0.0, gammaR * leKm);
+}
+
+} // namespace
 
 TypeId
 AerospaceImpairmentPropagationLossModel::GetTypeId()
@@ -125,51 +316,12 @@ AerospaceImpairmentPropagationLossModel::ComputeItuP2109MedianBelDb(double freqG
 
 double
 AerospaceImpairmentPropagationLossModel::ComputeItuP618RainLossDb(double freqGHz,
-                                                            double elevDeg,
-                                                            double rainRateMmHr,
-                                                            double rainHeightKm)
+                                                                  double elevDeg,
+                                                                  double rainRateMmHr,
+                                                                  double rainHeightKm)
 {
-    if (rainRateMmHr <= 0.0)
-    {
-        return 0.0;
-    }
-    const double f = std::clamp(freqGHz, 1.0, 100.0);
-    const double elRad = std::clamp(elevDeg, 5.0, 90.0) * (M_PI / 180.0);
-
-    // ITU-R P.838-3 circular-polarization specific attenuation gamma_R = k * R^alpha [dB/km]
-    // Smooth log-log fit matching ITU-R P.838 Table 1 across 1..60 GHz (e.g. 20 GHz: k~0.092, a~1.05;
-    // 30 GHz: k~0.24, a~0.95; 2 GHz: k~0.00008, a~0.95)
-    double k = 0.0;
-    double alpha = 1.0;
-    if (f < 10.0)
-    {
-        k = 1.0e-5 * std::pow(f, 2.75);
-        alpha = 0.95 + 0.03 * f;
-    }
-    else if (f <= 35.0)
-    {
-        // Anchored to ITU-R P.838 at 10, 20, 30 GHz
-        const double logK = -2.0 + 2.38 * std::log10(f / 10.0);
-        k = std::pow(10.0, logK);
-        alpha = 1.21 - 0.0085 * (f - 10.0);
-    }
-    else
-    {
-        const double logK = -0.70 + 1.45 * std::log10(f / 35.0);
-        k = std::pow(10.0, logK);
-        alpha = std::max(0.70, 1.00 - 0.004 * (f - 35.0));
-    }
-
-    const double gammaR = k * std::pow(rainRateMmHr, alpha); // dB/km
-    // Slant path length through rain layer L_s = h_R / sin(el) (earth curvature corrected for low el)
-    const double sinEl = std::sin(elRad);
-    const double lsKm = rainHeightKm / sinEl;
-    // Horizontal reduction factor r_0.01 (ITU-R P.618-13 Eq. 2)
-    const double lgKm = lsKm * std::cos(elRad);
-    const double r001 =
-        1.0 / (1.0 + 0.78 * std::sqrt(lgKm * gammaR / f) - 0.38 * (1.0 - std::exp(-2.0 * lgKm)));
-    const double lEffKm = lsKm * std::clamp(r001, 0.25, 1.0);
-    return std::max(0.0, gammaR * lEffKm);
+    // Mid-latitude (|phi| >= 36 deg => chi = 0) sea-level (h_s = 0 km) default
+    return ComputeItuP618RainLossInternal(freqGHz, elevDeg, rainRateMmHr, rainHeightKm, 0.0, 36.0);
 }
 
 double
@@ -227,12 +379,36 @@ AerospaceImpairmentPropagationLossModel::ComputeTotalImpairmentDb(Ptr<MobilityMo
     const bool aIsSat = (posA.GetLength() >= posB.GetLength());
     const Vector satPos = aIsSat ? posA : posB;
     const Vector termPos = aIsSat ? posB : posA;
+    const Ptr<MobilityModel> termMob = aIsSat ? b : a;
     const double elevDeg = AerospaceSatelliteAttitude::ComputeElevationAngleDeg(termPos, satPos);
     const double freqGHz = m_frequencyHz / 1.0e9;
 
+    double termAbsLatDeg = 36.0;
+    double termHeightKm = 0.0;
+    if (auto termGeo = DynamicCast<GeocentricConstantPositionMobilityModel>(termMob))
+    {
+        const Vector geo = termGeo->GetGeographicPosition();
+        termAbsLatDeg = std::abs(geo.x);
+        termHeightKm = std::max(0.0, geo.z / 1000.0);
+    }
+    else
+    {
+        const double r = termPos.GetLength();
+        if (r > 1e-6)
+        {
+            termAbsLatDeg =
+                std::asin(std::clamp(std::abs(termPos.z) / r, 0.0, 1.0)) * (180.0 / M_PI);
+        }
+    }
+
     double lossDb = 0.0;
     lossDb += ComputeItuP2109MedianBelDb(freqGHz, elevDeg, m_buildingType);
-    lossDb += ComputeItuP618RainLossDb(freqGHz, elevDeg, m_rainRateMmHr, m_rainHeightKm);
+    lossDb += ComputeItuP618RainLossInternal(freqGHz,
+                                             elevDeg,
+                                             m_rainRateMmHr,
+                                             m_rainHeightKm,
+                                             termHeightKm,
+                                             termAbsLatDeg);
     lossDb += ComputeItuP840CloudLossDb(freqGHz, elevDeg, m_cloudLwcKgM2);
     if (m_enableFaraday)
     {
