@@ -52,43 +52,14 @@ enum class AerospaceOrbitType : uint8_t
 };
 
 /**
- * @brief 3GPP NR NTN satellite payload architecture.
+ * @brief Satellite ephemeris state vector in ECEF coordinates.
  */
-enum class AerospacePayloadType : uint8_t
+struct AEROSPACE_EXPORT AerospaceEphemerisState
 {
-    TRANSPARENT = 0,         //!< Rel-17/18 bent-pipe RF repeater (gNB on ground)
-    REGENERATIVE_FULL_GNB = 1, //!< Rel-19 full gNB onboard satellite
-    REGENERATIVE_DU = 2,     //!< Rel-19 gNB-DU onboard satellite, gNB-CU on ground (F1 split)
-};
-
-/**
- * @brief 3GPP TR 38.821 reference terminal types.
- */
-enum class AerospaceTerminalType : uint8_t
-{
-    HANDHELD = 0, //!< Direct-to-cell handheld (FR1 S/L-band, 0 dBi, 23 dBm)
-    VSAT = 1,     //!< Broadband VSAT terminal (FR2 Ka-band, ~39.7 dBi, 33 dBm)
-    BACKHAUL = 2, //!< High-capacity backhaul / gateway dish (Ka/Q/V-band, 50+ dBi, 40+ dBm)
-};
-
-/**
- * @brief NTN cell beam footprint movement type.
- */
-enum class AerospaceCellType : uint8_t
-{
-    EARTH_FIXED = 0,  //!< Quasi-Earth-fixed steerable beam footprint
-    EARTH_MOVING = 1, //!< Earth-moving nadir-fixed sweeping beam footprint
-};
-
-/**
- * @brief Satellite ephemeris state vector in ECEF coordinates (3GPP TS 38.331 SIB19).
- */
-struct AerospaceEphemerisState
-{
-    Vector positionEcef{0.0, 0.0, 0.0}; //!< Position in ECEF [m]
-    Vector velocityEcef{0.0, 0.0, 0.0}; //!< Velocity in ECEF [m/s]
-    Time epochTime{Seconds(0.0)};       //!< Validity reference epoch time
-    Time validityDuration{Seconds(60.0)}; //!< Ephemeris / UL sync validity duration
+    Vector positionEcef{0.0, 0.0, 0.0};   //!< Position in ECEF [m]
+    Vector velocityEcef{0.0, 0.0, 0.0};   //!< Velocity in ECEF [m/s]
+    Time epochTime{Seconds(0.0)};         //!< Validity reference epoch time
+    Time validityDuration{Seconds(60.0)}; //!< State vector validity duration
 
     /**
      * @brief Linearly extrapolate position in ECEF using velocity for small delta-t.
@@ -98,28 +69,7 @@ struct AerospaceEphemerisState
     Vector PredictPosition(Time now) const;
 };
 
-/**
- * @brief Common Timing Advance parameters broadcast by network (3GPP TS 38.331 SIB19 ta-Info).
- */
-struct AerospaceTaCommonInfo
-{
-    double taCommonSec{0.0};             //!< Common TA at epoch [s]
-    double taCommonDriftSecPerSec{0.0};  //!< 1st derivative of common TA [s/s]
-    double taCommonDriftVariant{0.0};    //!< 2nd derivative of common TA [s/s^2]
-    Time epochTime{Seconds(0.0)};        //!< Epoch reference time
-
-    /**
-     * @brief Evaluate common TA at simulation time @p now.
-     * @param now Current simulation time
-     * @return Common TA in seconds (clamped >= 0)
-     */
-    double Evaluate(Time now) const;
-};
-
-std::string ToString(AerospaceOrbitType type);
-std::string ToString(AerospacePayloadType type);
-std::string ToString(AerospaceTerminalType type);
-std::string ToString(AerospaceCellType type);
+AEROSPACE_EXPORT std::string ToString(AerospaceOrbitType type);
 
 /**
  * @brief Return ECEF coordinates [m] for any ns-3 MobilityModel (automatically calling
@@ -127,10 +77,7 @@ std::string ToString(AerospaceCellType type);
  */
 AEROSPACE_EXPORT Vector GetEcefPosition(Ptr<const MobilityModel> mob);
 
-std::ostream& operator<<(std::ostream& os, AerospaceOrbitType type);
-std::ostream& operator<<(std::ostream& os, AerospacePayloadType type);
-std::ostream& operator<<(std::ostream& os, AerospaceTerminalType type);
-std::ostream& operator<<(std::ostream& os, AerospaceCellType type);
+AEROSPACE_EXPORT std::ostream& operator<<(std::ostream& os, AerospaceOrbitType type);
 
 } // namespace aerospace
 

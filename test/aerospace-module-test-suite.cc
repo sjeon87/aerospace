@@ -28,7 +28,7 @@ class AerospaceCommonBasicTestCase : public TestCase
 {
   public:
     AerospaceCommonBasicTestCase()
-        : TestCase("Verify NTN common ephemeris and TA common helpers")
+        : TestCase("Verify aerospace common ephemeris and orbit type helpers")
     {
     }
 
@@ -43,15 +43,9 @@ class AerospaceCommonBasicTestCase : public TestCase
         NS_TEST_ASSERT_MSG_EQ_TOL(p.x, 7000e3, 1e-6, "X mismatch");
         NS_TEST_ASSERT_MSG_EQ_TOL(p.y, 15000.0, 1e-6, "Y mismatch");
 
-        aerospace::AerospaceTaCommonInfo ta;
-        ta.taCommonSec = 0.010;
-        ta.taCommonDriftSecPerSec = -1e-5;
-        ta.taCommonDriftVariant = 2e-6;
-        ta.epochTime = Seconds(0.0);
-        NS_TEST_ASSERT_MSG_EQ_TOL(ta.Evaluate(Seconds(2.0)),
-                                  0.010 - 2e-5 + 4e-6,
-                                  1e-12,
-                                  "TA common quadratic mismatch");
+        NS_TEST_ASSERT_MSG_EQ(aerospace::ToString(aerospace::AerospaceOrbitType::LEO),
+                              "LEO",
+                              "Orbit type ToString mismatch");
     }
 };
 
