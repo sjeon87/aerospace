@@ -230,6 +230,21 @@ AerospaceSgp4MobilityModel::AerospaceSgp4MobilityModel()
     SetCircularOrbit(600.0, 53.0, 0.0, 0.0);
 }
 
+Ptr<MobilityModel>
+AerospaceSgp4MobilityModel::Copy() const
+{
+    NS_LOG_FUNCTION(this);
+    Ptr<AerospaceSgp4MobilityModel> copy = CreateObject<AerospaceSgp4MobilityModel>();
+    copy->SetCoordinateTranslationReferencePoint(GetCoordinateTranslationReferencePoint());
+    copy->m_epochOffset = m_epochOffset;
+    copy->m_elem = m_elem;
+    if (m_initialized)
+    {
+        copy->InitializeSgp4();
+    }
+    return copy;
+}
+
 bool
 AerospaceSgp4MobilityModel::SetTle(const std::string& line1, const std::string& line2)
 {

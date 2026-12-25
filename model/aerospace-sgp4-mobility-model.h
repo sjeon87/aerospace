@@ -35,6 +35,8 @@ class AEROSPACE_EXPORT AerospaceSgp4MobilityModel : public GeocentricConstantPos
     AerospaceSgp4MobilityModel();
     ~AerospaceSgp4MobilityModel() override = default;
 
+    Ptr<MobilityModel> Copy() const override;
+
     /**
      * @brief Parsed orbital elements (from NORAD 2-line TLE or direct Walker/Keplerian setup).
      */
